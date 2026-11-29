@@ -35,6 +35,10 @@ app.use(
 app.use("/api/v1/admin", express.json({ limit: "30mb" }));
 app.use(express.json({ limit: "3mb" }));
 
+// Registered before the rate limiters: Coolify polls this every few seconds,
+// and counting those polls made the check start failing after about 5 minutes.
+app.get("/api/health", (req, res) => res.json({ status: "ok" }));
+
 const publicLimiter = rateLimit({
   max: 60,
   windowMs: 15 * 60 * 1000,
@@ -50,8 +54,6 @@ const adminLimiter = rateLimit({
 app.use("/api", (req, res, next) =>
   (req.path.startsWith("/v1/admin") ? adminLimiter : publicLimiter)(req, res, next)
 );
-
-app.get("/api/health", (req, res) => res.json({ status: "ok" }));
 
 app.use("/api/v1", apiRoutes);
 

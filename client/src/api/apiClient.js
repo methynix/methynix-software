@@ -3,7 +3,7 @@ import axios from "axios";
 const apiClient = axios.create({
   baseURL: import.meta.env.VITE_API_URL || "http://localhost:5000/api/v1",
   headers: { "Content-Type": "application/json" },
-  timeout: 12000,
+  timeout: 20000,
 });
 
 apiClient.interceptors.request.use((config) => {
@@ -14,7 +14,17 @@ apiClient.interceptors.request.use((config) => {
 
 apiClient.interceptors.response.use(
   (response) => response,
-  (error) => {
+  async (error) => {
+    // A request that never got an answer (dropped idle connection, proxy blip,
+    // server just restarted) is retried once quietly. Reads only, never writes.
+    const cfg = error.config;
+    const noAnswer = !error.response || [502, 503, 504].includes(error.response.status);
+    if (cfg && noAnswer && (cfg.method || "get").toLowerCase() === "get" && !cfg.__retried) {
+      cfg.__retried = true;
+      await new Promise((r) => setTimeout(r, 700));
+      return apiClient(cfg);
+    }
+
     if (error.response?.status === 401 && !error.config?.url?.includes("/login")) {
       localStorage.removeItem("methynix_token");
       if (typeof window !== "undefined") {

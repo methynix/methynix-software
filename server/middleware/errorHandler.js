@@ -35,8 +35,11 @@ module.exports = (err, req, res, next) => {
     isOperational = true;
   }
 
-  // Log non-operational errors
-  if (!isOperational || process.env.NODE_ENV !== "production") {
+  // Unknown paths are mostly internet scanners probing for /.git, /.env and
+  // the like. One short line is plenty; full stack traces are for real bugs.
+  if (statusCode === 404 && isOperational) {
+    console.log(`[404] ${req.method} ${req.originalUrl}`);
+  } else if (!isOperational || process.env.NODE_ENV !== "production") {
     console.error("[ERROR]", err);
   }
 

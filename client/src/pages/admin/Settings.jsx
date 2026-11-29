@@ -101,7 +101,7 @@ export const Settings = () => {
 
           <Card title="Bank balance set aside">
             <p className="text-sm text-dim mb-4">
-              The net amount sitting in the bank that is not for spending, kept for your plans. It is entered by hand and shown on the Overview.
+              The net amount sitting in the bank that is not for spending, kept for your plans(CRDB). It is entered by hand and shown on the Overview.
               {saved.bank_balance_updated_at ? ` Last updated ${fmtDate(saved.bank_balance_updated_at)}.` : ""}
             </p>
             <div className="max-w-xs">
