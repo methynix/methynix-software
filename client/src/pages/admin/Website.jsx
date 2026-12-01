@@ -4,9 +4,10 @@ import { useUI } from "../../context/UIContext";
 import { Input } from "../../components/ui/Input";
 import { ImageUpload } from "../../components/ui/ImageUpload";
 import { PageHeader } from "./ui";
+import { GymPanel } from "../../features/gym/admin/GymPanel";
 
 // The public website: What's new posts, the Work portfolio and maintenance mode.
-const TABS = ["What's new", "Work", "Site"];
+const TABS = ["What's new", "Work", "Gym", "Site"];
 
 const emptyPost = { title: "", body: "", image_url: "" };
 const emptyProject = { name: "", type: "web", summary: "", url: "", image_url: "" };
@@ -246,6 +247,7 @@ export const Website = () => {
       </div>
       {tab === "What's new" ? <PostsPanel showToast={showToast} /> : null}
       {tab === "Work" ? <ProjectsPanel showToast={showToast} /> : null}
+      {tab === "Gym" ? <GymPanel /> : null}
       {tab === "Site" ? <SitePanel showToast={showToast} /> : null}
     </>
   );

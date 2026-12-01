@@ -29,6 +29,9 @@ const Finance = named(() => import("./pages/admin/Finance"), "Finance");
 const Projects = named(() => import("./pages/admin/Projects"), "Projects");
 const Infrastructure = named(() => import("./pages/admin/Infrastructure"), "Infrastructure");
 const Documents = named(() => import("./pages/admin/Documents"), "Documents");
+const GymLayout = named(() => import("./features/gym/GymLayout"), "GymLayout");
+const GymHome = named(() => import("./features/gym/GymHome"), "GymHome");
+const GymEntry = named(() => import("./features/gym/GymEntry"), "GymEntry");
 const Settings = named(() => import("./pages/admin/Settings"), "Settings");
 const Gallery = named(() => import("./pages/admin/Gallery"), "Gallery");
 const Notes = named(() => import("./pages/admin/Notes"), "Notes");
@@ -100,6 +103,11 @@ const Shell = () => {
         <Route path="/contact" element={<PublicLayout><Contact /></PublicLayout>} />
         <Route path="/terms" element={<PublicLayout><Terms /></PublicLayout>} />
 <Route path="/privacy" element={<PublicLayout><Privacy /></PublicLayout>} />
+        {/* The Programming Gym: its own layout, loaded only when visited. */}
+        <Route element={<Suspense fallback={<div className="min-h-screen bg-ink" />}><GymLayout /></Suspense>}>
+          <Route path="/gym" element={<Suspense fallback={null}><GymHome /></Suspense>} />
+          <Route path="/gym/:slug" element={<Suspense fallback={null}><GymEntry /></Suspense>} />
+        </Route>
         <Route path="/admin" element={<AdminGate />} />
         <Route
           path="/admin/dashboard"

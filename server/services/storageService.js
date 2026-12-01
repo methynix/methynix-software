@@ -141,3 +141,12 @@ exports.gallery = {
       .map((o) => ({ key: o.Key, size: o.Size || 0, modified: o.LastModified }));
   },
 };
+
+// Upload to an exact key (no timestamp prefix), for files that reference each
+// other by name, such as a WebAssembly demo's .html, .js and .wasm.
+exports.uploadExact = async ({ key, body, contentType }) => {
+  await getClient().send(
+    new PutObjectCommand({ Bucket: BUCKET, Key: key, Body: body, ContentType: contentType || "application/octet-stream", CacheControl: "public, max-age=300" })
+  );
+  return key;
+};

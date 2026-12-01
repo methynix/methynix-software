@@ -66,9 +66,19 @@ export const Home = () => {
                   See our work
                 </Button>
               </motion.div>
-              <motion.p variants={fade} initial="hidden" animate="show" custom={4} className="mt-8 font-mono text-xs text-faint">
-                Built in Dodoma · Since {SITE.founded}
-              </motion.p>
+              <motion.div variants={fade} initial="hidden" animate="show" custom={4} className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-2">
+                <a
+                  href="/gym"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="group inline-flex items-center gap-2 font-mono text-sm text-dim hover:text-accent transition-colors"
+                >
+                  <span className="text-accent">&gt;_</span>
+                  <span className="link-underline">Explore the Programming Gym</span>
+                  <span className="transition-transform group-hover:translate-x-0.5">↗</span>
+                </a>
+                <span className="font-mono text-xs text-faint">Built in Dodoma · Since {SITE.founded}</span>
+              </motion.div>
             </div>
 
             <motion.div variants={fade} initial="hidden" animate="show" custom={2} className="lg:col-span-6">

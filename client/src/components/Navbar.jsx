@@ -50,6 +50,14 @@ export const Navbar = () => {
         </div>
 
         <div className="flex items-center gap-3">
+          <a
+            href="/gym"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="hidden lg:inline-flex items-center gap-1 font-mono text-xs text-dim hover:text-accent transition-colors"
+          >
+            &gt;_ Gym ↗
+          </a>
           <Link
             to="/contact"
             className="hidden sm:inline-flex px-4 py-2 rounded-lg bg-accent text-accentInk text-sm font-medium hover:bg-accentDeep hover:text-text transition-colors"
@@ -89,6 +97,9 @@ export const Navbar = () => {
                   {l.name}
                 </NavLink>
               ))}
+              <a href="/gym" target="_blank" rel="noopener noreferrer" className="py-3 text-lg font-display text-text">
+                Programming Gym ↗
+              </a>
               <Link
                 to="/contact"
                 className="mt-3 px-5 py-3.5 rounded-lg bg-accent text-accentInk text-center font-medium"

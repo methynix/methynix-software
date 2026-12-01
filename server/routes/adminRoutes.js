@@ -17,6 +17,8 @@ const Infrastructure = require("../models/infrastructureModel");
 const StudioProject = require("../models/studioProjectModel");
 const Note = require("../models/noteModel");
 
+const gymRoutes = require("./gymRoutes");
+
 const router = express.Router();
 
 // Login keeps a tight limit against password guessing.
@@ -75,6 +77,8 @@ router.get("/documents/:id", documentController.getOne);
 router.post("/documents", documentController.create);
 router.patch("/documents/:id", documentController.update);
 router.delete("/documents/:id", documentController.remove);
+
+router.use("/gym", gymRoutes.admin);
 
 router.get("/clients", clientProjectController.list);
 router.post("/clients", clientProjectController.create);
