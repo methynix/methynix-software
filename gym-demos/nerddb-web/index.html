@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NerdDB in your browser</title>
+<style>
+  :root { color-scheme: dark; --ink:#0B0D11; --surface:#14171D; --raised:#1B1F26; --line:rgba(244,243,239,.1); --text:#F4F3EF; --dim:#98A0AC; --faint:#666E7A; --accent:#4FD1C5; --sand:#E3B873; --red:#f08a8a; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--ink); color:var(--text); font:13px/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; }
+  .wrap { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.15fr); gap:14px; padding:14px; min-height:100vh; }
+  @media (max-width:820px){ .wrap{ grid-template-columns:1fr; } }
+  .panel { background:var(--surface); border:1px solid var(--line); border-radius:12px; display:flex; flex-direction:column; min-height:0; overflow:hidden; }
+  .bar { padding:8px 12px; border-bottom:1px solid var(--line); background:var(--raised); color:var(--faint); font-size:11px; display:flex; justify-content:space-between; gap:8px; }
+  #out { flex:1; overflow:auto; padding:12px; min-height:240px; max-height:56vh; white-space:pre-wrap; word-break:break-word; }
+  .ln { margin:0 0 2px; } .ok{color:var(--accent);} .err{color:var(--red);} .dim{color:var(--dim);} .cmd{color:var(--text);} .sand{color:var(--sand);}
+  form { display:flex; gap:8px; padding:10px; border-top:1px solid var(--line); }
+  .prompt { color:var(--accent); padding-top:7px; }
+  input { flex:1; background:var(--ink); border:1px solid var(--line); border-radius:8px; color:var(--text); padding:7px 10px; font:inherit; outline:none; }
+  input:focus { border-color:var(--accent); }
+  .chips { display:flex; flex-wrap:wrap; gap:6px; padding:10px 12px; border-top:1px solid var(--line); }
+  button { background:var(--raised); color:var(--dim); border:1px solid var(--line); border-radius:7px; padding:5px 9px; font:inherit; cursor:pointer; }
+  button:hover { color:var(--text); border-color:var(--accent); }
+  button.go { color:#04201C; background:var(--accent); border-color:var(--accent); font-weight:600; }
+  #log { flex:1; overflow:auto; padding:10px 12px; max-height:56vh; min-height:240px; }
+  .rec { border:1px solid var(--line); border-radius:8px; padding:7px 9px; margin-bottom:7px; background:var(--ink); }
+  .rec.bad { border-color:var(--red); } .rec.tomb { opacity:.7; }
+  .meta { display:flex; justify-content:space-between; color:var(--faint); font-size:11px; margin-bottom:4px; }
+  .hex { display:flex; flex-wrap:wrap; gap:3px 8px; }
+  .f { display:inline-block; } .f small { display:block; font-size:9px; color:var(--faint); text-transform:uppercase; letter-spacing:.08em; }
+  .f.crc{color:var(--accent);} .f.flags{color:var(--sand);} .f.size{color:var(--dim);} .f.key{color:var(--text);} .f.val{color:#9db8ff;}
+  table { width:100%; border-collapse:collapse; } td,th { text-align:left; padding:3px 8px; border-bottom:1px solid var(--line); font-weight:400; }
+  th { color:var(--faint); font-size:11px; }
+  .stats { display:flex; gap:14px; padding:8px 12px; border-top:1px solid var(--line); color:var(--dim); font-size:12px; flex-wrap:wrap; }
+  .meter { height:4px; background:var(--raised); border-radius:2px; flex:1 1 100%; overflow:hidden; } .meter i { display:block; height:100%; background:var(--accent); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <section class="panel">
+    <div class="bar"><span>nerddb &mdash; C compiled to WebAssembly</span><span id="status">loading…</span></div>
+    <div id="out" aria-live="polite"></div>
+    <div class="chips">
+      <button class="go" id="demo">▶ Run a guided demo</button>
+      <button data-c="set lang C">set lang C</button>
+      <button data-c="get lang">get lang</button>
+      <button data-c="del lang">del lang</button>
+      <button data-c="compact">compact</button>
+      <button data-c="corrupt 0">corrupt 0</button>
+      <button data-c="recover">recover</button>
+      <button data-c="reset">reset</button>
+      <button id="loadbtn" title="Load a data.ndb written by the real C program">load a data.ndb…</button>
+      <input id="file" type="file" hidden>
+    </div>
+    <form id="f" autocomplete="off"><span class="prompt">$</span><input id="in" placeholder="set name Helen   ·   get name   ·   help" spellcheck="false" autofocus></form>
+  </section>
+
+  <section class="panel">
+    <div class="bar"><span>the log, byte by byte</span><span>append-only · newest at the bottom</span></div>
+    <div id="log"></div>
+    <div class="stats" id="stats"></div>
+  </section>
+</div>
+<script type="module">
+import { loadEngine, ERR } from "./nerddb.js";
+
+const out = document.getElementById("out"), logEl = document.getElementById("log"), stats = document.getElementById("stats");
+const input = document.getElementById("in"), status = document.getElementById("status");
+let db;
+
+const say = (text, cls = "") => { const p = document.createElement("p"); p.className = "ln " + cls; p.textContent = text; out.appendChild(p); out.scrollTop = out.scrollHeight; };
+const hex = (u8) => [...u8].map((b) => b.toString(16).padStart(2, "0")).join(" ");
+const msg = (code) => ERR[String(code)] || `error ${code}`;
+
+function field(cls, label, text) {
+  const s = document.createElement("span"); s.className = "f " + cls;
+  const small = document.createElement("small"); small.textContent = label;
+  s.append(small, document.createTextNode(text)); return s;
+}
+
+function render() {
+  logEl.replaceChildren();
+  const recs = db.records();
+  if (!recs.length) { const p = document.createElement("p"); p.className = "dim"; p.textContent = "The log is empty. Run  set lang C  to append the first record."; logEl.appendChild(p); }
+  for (const r of recs) {
+    const d = document.createElement("div");
+    if (r.broken) { d.className = "rec bad"; d.textContent = `@${r.off}: unreadable, ${r.why}`; logEl.appendChild(d); continue; }
+    const tomb = r.flags === 1;
+    d.className = "rec" + (r.ok ? "" : " bad") + (tomb ? " tomb" : "");
+    const meta = document.createElement("div"); meta.className = "meta";
+    const l = document.createElement("span"); l.textContent = `@${r.off} · ${r.size} bytes · ${tomb ? "tombstone" : "live"}`;
+    const rt = document.createElement("span"); rt.className = r.ok ? "ok" : "err"; rt.textContent = r.ok ? "crc ✓" : "crc ✗ mismatch";
+    meta.append(l, rt);
+    const h = document.createElement("div"); h.className = "hex";
+    h.append(
+      field("crc", "crc32", hex(r.bytes.subarray(0, 4))),
+      field("flags", "flags", hex(r.bytes.subarray(4, 5))),
+      field("size", "key_size", hex(r.bytes.subarray(5, 9))),
+      field("size", "val_size", hex(r.bytes.subarray(9, 13))),
+      field("key", "key", r.key),
+      field("val", "value", tomb ? "(none)" : r.value),
+    );
+    d.append(meta, h); logEl.appendChild(d);
+  }
+  logEl.scrollTop = logEl.scrollHeight;
+
+  // The in-memory index is rebuilt from the log the same way startup does it.
+  const live = new Map();
+  for (const r of recs) { if (r.broken || !r.ok) break; if (r.flags === 1) live.delete(r.key); else live.set(r.key, r); }
+  const pct = Math.round((db.length / db.capacity) * 100);
+  stats.replaceChildren();
+  const t = document.createElement("table");
+  t.innerHTML = "<tr><th>index (RAM)</th><th>→ offset</th><th>value</th></tr>";
+  for (const [k, r] of live) { const tr = document.createElement("tr"); for (const x of [k, "@" + r.off, r.value]) { const td = document.createElement("td"); td.textContent = x; tr.appendChild(td); } t.appendChild(tr); }
+  if (!live.size) { const tr = document.createElement("tr"); const td = document.createElement("td"); td.colSpan = 3; td.className = "dim"; td.textContent = "no live keys"; tr.appendChild(td); t.appendChild(tr); }
+  const meter = document.createElement("div"); meter.className = "meter"; meter.innerHTML = `<i style="width:${Math.max(pct, 1)}%"></i>`;
+  const info = document.createElement("span"); info.textContent = `${db.length} / ${db.capacity} bytes of log · ${recs.length} records · ${db.liveKeys} live keys`;
+  stats.append(t, meter, info);
+  t.style.flex = "1 1 100%";
+}
+
+const HELP = [
+  "set <key> <value>   append a record and remember its offset",
+  "get <key>           look the offset up in RAM, read one record",
+  "del <key>           append a tombstone, forget the key",
+  "compact             rewrite only live keys into a fresh log",
+  "corrupt <offset>    flip one bit in the log (watch the checksum catch it)",
+  "recover             restart: replay the log, stop at the first damaged record",
+  "reset               empty the log",
+];
+
+function run(line) {
+  line = line.trim(); if (!line) return;
+  say("$ " + line, "cmd");
+  const [cmd, key, ...rest] = line.split(/\s+/);
+  const value = line.split(/\s+/).slice(2).join(" ");
+  switch (cmd) {
+    case "help": HELP.forEach((h) => say(h, "dim")); break;
+    case "set": {
+      if (!key || !rest.length) { say("usage: set <key> <value>", "err"); break; }
+      const rc = db.set(key, value); rc === 0 ? say("OK", "ok") : say("failed: " + msg(rc), "err"); break;
+    }
+    case "get": {
+      if (!key) { say("usage: get <key>", "err"); break; }
+      const r = db.get(key); r.error !== undefined ? say(r.error === -1 ? "(not found)" : "failed: " + msg(r.error), "err") : say(r.value, "ok"); break;
+    }
+    case "del": {
+      if (!key) { say("usage: del <key>", "err"); break; }
+      const rc = db.del(key); rc === 0 ? say("deleted (a tombstone was appended)", "ok") : say(rc === -1 ? "(not found)" : "failed: " + msg(rc), rc === -1 ? "dim" : "err"); break;
+    }
+    case "compact": { const n = db.compact(); n >= 0 ? say(`compacted: reclaimed ${n} bytes`, "ok") : say("failed: " + msg(n), "err"); break; }
+    case "corrupt": {
+      const off = Number(key ?? 0);
+      if (!Number.isInteger(off) || off < 0) { say("usage: corrupt <offset>", "err"); break; }
+      db.corrupt(off) === 0 ? say(`flipped one bit at byte ${off}. Now try  get  on that key, or  recover`, "sand") : say("that offset is past the end of the log", "err"); break;
+    }
+    case "recover": { const n = db.recover(); say(`replayed ${n} intact record${n === 1 ? "" : "s"}; anything after the first damaged record was dropped`, "ok"); break; }
+    case "reset": db.reset(); say("log emptied", "dim"); break;
+    default: say(`unknown command "${cmd}". Type help.`, "err");
+  }
+  render();
+}
+
+document.getElementById("f").addEventListener("submit", (e) => { e.preventDefault(); run(input.value); input.value = ""; });
+document.querySelectorAll("[data-c]").forEach((b) => b.addEventListener("click", () => run(b.dataset.c)));
+
+document.getElementById("demo").addEventListener("click", async () => {
+  db.reset(); out.replaceChildren(); render();
+  const steps = [
+    ["set city Dodoma", 0], ["set lang C", 0], ["set lang C99", 0], ["get lang", 0], ["del city", 0],
+    ["compact", 0], ["corrupt 5", 0], ["get lang", 0], ["recover", 0],
+  ];
+  const note = ["A write is an append, nothing is changed in place.", "", "Setting a key twice leaves the old record behind.", "The index points at the newest one.", "Delete appends a tombstone.", "Compaction drops dead records.", "Now break the checksum on purpose…", "…and the read refuses to trust it.", "Recovery stops at the damage."];
+  for (let i = 0; i < steps.length; i++) { if (note[i]) say("# " + note[i], "dim"); run(steps[i][0]); await new Promise((r) => setTimeout(r, 900)); }
+});
+
+document.getElementById("loadbtn").addEventListener("click", () => document.getElementById("file").click());
+document.getElementById("file").addEventListener("change", async (e) => {
+  const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+  say("$ load " + f.name, "cmd");
+  if (f.size > db.capacity) { say(`that file is ${f.size} bytes; this demo holds ${db.capacity}`, "err"); return; }
+  const n = db.load(new Uint8Array(await f.arrayBuffer()));
+  n < 0 ? say("failed: " + msg(n), "err") : say(`replayed ${n} intact record${n === 1 ? "" : "s"} from ${f.name}`, "ok");
+  render();
+});
+
+try {
+  db = await loadEngine(new URL("./nerddb.wasm", import.meta.url).href);
+  status.textContent = "ready"; status.className = "ok";
+  say("NerdDB v0.1, running as WebAssembly in your browser.", "ok");
+  say("Same record format as the C program. The log lives in memory here, so it clears when you reload.", "dim");
+  say('Type "help", or press "Run a guided demo".', "dim");
+  render();
+} catch (e) {
+  status.textContent = "failed to load"; status.className = "err";
+  say("Could not load the engine: " + e.message, "err");
+}
+</script>
+</body>
+</html>

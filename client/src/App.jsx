@@ -32,6 +32,7 @@ const Documents = named(() => import("./pages/admin/Documents"), "Documents");
 const GymLayout = named(() => import("./features/gym/GymLayout"), "GymLayout");
 const GymHome = named(() => import("./features/gym/GymHome"), "GymHome");
 const GymEntry = named(() => import("./features/gym/GymEntry"), "GymEntry");
+const GymPage = named(() => import("./features/gym/admin/GymPage"), "GymPage");
 const Settings = named(() => import("./pages/admin/Settings"), "Settings");
 const Gallery = named(() => import("./pages/admin/Gallery"), "Gallery");
 const Notes = named(() => import("./pages/admin/Notes"), "Notes");
@@ -129,6 +130,7 @@ const Shell = () => {
           <Route path="documents" element={<Documents />} />
           <Route path="settings" element={<Settings />} />
           <Route path="gallery" element={<Gallery />} />
+          <Route path="gym" element={<GymPage />} />
           <Route path="notes" element={<Notes />} />
           <Route path="website" element={<Website />} />
         </Route>
