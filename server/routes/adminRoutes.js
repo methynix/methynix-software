@@ -17,6 +17,7 @@ const Infrastructure = require("../models/infrastructureModel");
 const StudioProject = require("../models/studioProjectModel");
 const Note = require("../models/noteModel");
 
+const animationController = require("../controllers/animationController");
 const gymRoutes = require("./gymRoutes");
 
 const router = express.Router();
@@ -64,6 +65,10 @@ router.delete("/posts/:id", postController.remove);
 
 router.post("/projects", projectController.create);
 router.delete("/projects/:id", projectController.remove);
+
+router.post("/animations", animationController.create);
+router.post("/animations/upload-url", animationController.uploadUrl);
+router.delete("/animations/:id", animationController.remove);
 
 router.post("/upload", uploadController.uploadImage);
 

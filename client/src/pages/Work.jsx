@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import apiClient from "../api/apiClient";
 import { ProjectThumb } from "../components/ProjectThumb";
 import { SkeletonWorkGrid } from "../components/ui/Skeleton";
-import { ANIMATION_REEL } from "../constants/site";
 
 const typeLabel = {
   web: "Website",
@@ -11,7 +10,51 @@ const typeLabel = {
 };
 
 
-const reel = ANIMATION_REEL.filter((a) => a.src);
+const youtubeId = (url = "") => {
+  const m = String(url).match(/(?:youtu\.be\/|v=|embed\/|shorts\/)([\w-]{11})/);
+  return m ? m[1] : null;
+};
+
+const AnimationViewer = ({ item, onClose }) => {
+  useEffect(() => {
+    const onKey = (e) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+  const yt = youtubeId(item.youtube_url);
+  return (
+    <div className="fixed inset-0 z-[150] flex items-center justify-center p-4" role="dialog" aria-modal="true">
+      <div className="absolute inset-0 bg-black/85" onClick={onClose} />
+      <div className="relative w-full max-w-4xl">
+        <div className="aspect-video bg-black rounded-xl overflow-hidden">
+          {item.video_url ? (
+            <video src={item.video_url} poster={item.thumbnail_url || undefined} controls autoPlay playsInline preload="metadata" className="w-full h-full" />
+          ) : yt ? (
+            <iframe
+              src={`https://www.youtube-nocookie.com/embed/${yt}?autoplay=1&rel=0`}
+              title={item.title}
+              allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+              allowFullScreen
+              className="w-full h-full"
+            />
+          ) : null}
+        </div>
+        <div className="mt-4 flex items-start justify-between gap-4">
+          <div>
+            <h3 className="font-display text-xl font-semibold">{item.title}</h3>
+            {item.summary ? <p className="text-dim text-sm mt-1">{item.summary}</p> : null}
+          </div>
+          <div className="flex items-center gap-4 shrink-0 text-sm">
+            {item.video_url && item.youtube_url ? (
+              <a href={item.youtube_url} target="_blank" rel="noreferrer" className="text-accent hover:underline">Watch on YouTube</a>
+            ) : null}
+            <button onClick={onClose} className="text-dim hover:text-text">Close</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
 
 const WorkCard = ({ project }) => {
   const card = (
@@ -55,7 +98,13 @@ const WorkCard = ({ project }) => {
 
 export const Work = () => {
   const [projects, setProjects] = useState([]);
+  const [reel, setReel] = useState([]);
+  const [playing, setPlaying] = useState(null);
   const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    apiClient.get("/animations").then((r) => setReel(r.data.data || [])).catch(() => setReel([]));
+  }, []);
 
   useEffect(() => {
     apiClient
@@ -111,29 +160,35 @@ export const Work = () => {
         </div>
         {reel.length === 0 ? (
           <p className="text-dim">
-            Our reel is being cut. Want an advert or explainer? <a className="text-accent" href="/contact">Tell us what you need</a>.
+            New animation work is added here as it is finished. Want an advert or explainer?{" "}
+            <a className="text-accent" href="/contact">Tell us what you need</a>.
           </p>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
             {reel.map((a) => (
-              <article key={a.id} className="rounded-xl overflow-hidden border border-line bg-surface">
-                <video
-                  className="aspect-video w-full bg-black object-cover"
-                  src={a.src}
-                  poster={a.poster || undefined}
-                  controls
-                  playsInline
-                  preload="none"
-                />
-                <div className="p-5">
-                  <h3 className="font-display text-lg font-medium">{a.name}</h3>
-                  <p className="text-sm text-dim mt-1">{a.blurb}</p>
+              <button
+                key={a.id}
+                onClick={() => setPlaying(a)}
+                className="group text-left rounded-xl overflow-hidden border border-line bg-surface hover:border-sand/40 transition-colors"
+              >
+                <div className="aspect-video relative bg-raised overflow-hidden">
+                  {a.thumbnail_url ? (
+                    <img src={a.thumbnail_url} alt={a.title} loading="lazy" className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-500" />
+                  ) : null}
+                  <span className="absolute inset-0 flex items-center justify-center bg-black/25 group-hover:bg-black/10 transition-colors">
+                    <svg viewBox="0 0 24 24" className="w-12 h-12 text-white drop-shadow group-hover:scale-110 transition-transform" fill="currentColor"><path d="M8 5v14l11-7z" /></svg>
+                  </span>
                 </div>
-              </article>
+                <div className="p-5">
+                  <h3 className="font-display text-lg font-medium">{a.title}</h3>
+                  {a.summary ? <p className="text-sm text-dim mt-1">{a.summary}</p> : null}
+                </div>
+              </button>
             ))}
           </div>
         )}
       </section>
+      {playing ? <AnimationViewer item={playing} onClose={() => setPlaying(null)} /> : null}
     </div>
   );
 };

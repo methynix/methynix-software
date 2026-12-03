@@ -6,11 +6,13 @@ const postController = require("../controllers/postController");
 const settingsController = require("../controllers/settingsController");
 const overviewController = require("../controllers/overviewController");
 
+const animationController = require("../controllers/animationController");
 const gymRoutes = require("./gymRoutes");
 
 const router = express.Router();
 
 router.get("/projects", projectController.list);
+router.get("/animations", animationController.list);
 router.get("/posts", postController.list);
 router.get("/site/status", settingsController.status);
 router.use("/contact", contactRoutes);

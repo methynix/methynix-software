@@ -150,3 +150,15 @@ exports.uploadExact = async ({ key, body, contentType }) => {
   );
   return key;
 };
+
+// A signed URL the browser can PUT a large file to directly (needs a CORS rule
+// on the bucket that allows PUT from the site origins).
+exports.presignPut = async ({ folder, filename, contentType }) => {
+  const key = `${folder}/${Date.now()}-${safeName(filename)}`;
+  const uploadUrl = await getSignedUrl(
+    getClient(),
+    new PutObjectCommand({ Bucket: BUCKET, Key: key, ContentType: contentType }),
+    { expiresIn: 60 * 30 }
+  );
+  return { key, uploadUrl, url: exports.publicUrl(key) };
+};
