@@ -139,7 +139,6 @@ const additionalServices = [
   },
   {
     title: "2D Animation & Motion Design",
-    note: "Studio setup in progress — open for select commissions.",
     detail:
       "Character animation, explainer videos, and short commercial adverts tailored for social media campaigns, brand launches, and product walk-throughs.",
     tools: ["2D Vector", "After Effects"],

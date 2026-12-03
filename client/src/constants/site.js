@@ -59,8 +59,16 @@ export const DISCIPLINES = [
     key: "animation",
     name: "2D animation",
     plain:
-      "Short adverts, explainers and social clips. This part of the studio is still getting set up.",
+      "Short adverts, explainers and social clips, designed and animated in-house.",
     tools: ["After-effects style 2D", "Character work"],
-    comingSoon: true,
   },
+];
+
+// Animation reel. Upload each video (MP4/H.264, 1080p) and a poster (JPG) to R2
+// under "methynix-website (new)/animation/", then fill in `src` and `poster`.
+// Items without a `src` are not shown.
+export const ANIMATION_REEL = [
+  { id: "brand-advert", name: "Brand advert", blurb: "30-second launch spot for a local brand.", src: "", poster: "" },
+  { id: "explainer", name: "Explainer clip", blurb: "How a product works, in under a minute.", src: "", poster: "" },
+  { id: "social-short", name: "Social short", blurb: "Vertical 15-second loop for Instagram and TikTok.", src: "", poster: "" },
 ];

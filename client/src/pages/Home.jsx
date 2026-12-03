@@ -106,11 +106,6 @@ export const Home = () => {
             >
               <div className="md:col-span-4 flex items-center gap-3">
                 <h3 className="font-display text-xl font-medium">{d.name}</h3>
-                {d.comingSoon ? (
-                  <span className="font-mono text-[10px] uppercase tracking-label text-sand border border-sand/40 rounded-full px-2 py-0.5">
-                    Coming soon
-                  </span>
-                ) : null}
               </div>
               <p className="md:col-span-6 text-dim leading-relaxed">{d.plain}</p>
               <div className="md:col-span-2 flex md:justify-end flex-wrap gap-1.5">

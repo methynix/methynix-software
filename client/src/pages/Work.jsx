@@ -1,9 +1,8 @@
 import { useEffect, useState } from "react";
 import apiClient from "../api/apiClient";
 import { ProjectThumb } from "../components/ProjectThumb";
-import { Modal } from "../components/ui/Modal";
 import { SkeletonWorkGrid } from "../components/ui/Skeleton";
-import { Button } from "../components/ui/Button";
+import { ANIMATION_REEL } from "../constants/site";
 
 const typeLabel = {
   web: "Website",
@@ -11,11 +10,8 @@ const typeLabel = {
   desktop: "Desktop app",
 };
 
-const animationTeasers = [
-  { id: "a1", name: "Brand advert", tone: "from-accentDeep/30 to-accent/10" },
-  { id: "a2", name: "Explainer clip", tone: "from-sand/25 to-accent/10" },
-  { id: "a3", name: "Social short", tone: "from-accent/20 to-raised" },
-];
+
+const reel = ANIMATION_REEL.filter((a) => a.src);
 
 const WorkCard = ({ project }) => {
   const card = (
@@ -60,7 +56,6 @@ const WorkCard = ({ project }) => {
 export const Work = () => {
   const [projects, setProjects] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [comingSoon, setComingSoon] = useState(false);
 
   useEffect(() => {
     apiClient
@@ -113,44 +108,32 @@ export const Work = () => {
       <section className="mt-16">
         <div className="flex items-baseline justify-between border-b border-line pb-3 mb-6">
           <h2 className="font-display text-2xl font-semibold">Animation</h2>
-          <span className="font-mono text-[10px] uppercase tracking-label text-sand border border-sand/40 rounded-full px-2 py-0.5">
-            Coming soon
-          </span>
         </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-          {animationTeasers.map((a) => (
-            <button
-              key={a.id}
-              onClick={() => setComingSoon(true)}
-              className="group text-left rounded-xl overflow-hidden border border-line bg-surface hover:border-sand/40 transition-colors"
-            >
-              <div className={`aspect-[16/10] bg-gradient-to-br ${a.tone} relative flex items-center justify-center`}>
-                <svg viewBox="0 0 24 24" className="w-10 h-10 text-text/70 group-hover:scale-110 transition-transform" fill="currentColor">
-                  <path d="M8 5v14l11-7z" />
-                </svg>
-                <span className="absolute bottom-3 left-3 font-mono text-[10px] uppercase tracking-label text-sand">
-                  Coming soon
-                </span>
-              </div>
-              <div className="p-5">
-                <h3 className="font-display text-lg font-medium">{a.name}</h3>
-                <p className="text-sm text-dim mt-1">Tap to learn more.</p>
-              </div>
-            </button>
-          ))}
-        </div>
+        {reel.length === 0 ? (
+          <p className="text-dim">
+            Our reel is being cut. Want an advert or explainer? <a className="text-accent" href="/contact">Tell us what you need</a>.
+          </p>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+            {reel.map((a) => (
+              <article key={a.id} className="rounded-xl overflow-hidden border border-line bg-surface">
+                <video
+                  className="aspect-video w-full bg-black object-cover"
+                  src={a.src}
+                  poster={a.poster || undefined}
+                  controls
+                  playsInline
+                  preload="none"
+                />
+                <div className="p-5">
+                  <h3 className="font-display text-lg font-medium">{a.name}</h3>
+                  <p className="text-sm text-dim mt-1">{a.blurb}</p>
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
       </section>
-
-      <Modal
-        isOpen={comingSoon}
-        onClose={() => setComingSoon(false)}
-        title="Coming soon"
-        footer={<Button onClick={() => setComingSoon(false)}>Got it</Button>}
-      >
-        Our animation work is still being set up. If you want animation for an
-        advert or explainer, reach out and we will tell you what is possible right
-        now.
-      </Modal>
     </div>
   );
 };

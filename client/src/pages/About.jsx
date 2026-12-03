@@ -39,7 +39,7 @@ export const About = () => {
           <p>
             Methynix is a small, growing team based in Dodoma, Tanzania. We make
             websites, mobile apps and desktop software for businesses, and we are
-            building up a 2D animation side of the studio.
+            running a 2D animation side of the studio.
           </p>
           <p>
             Software is our main work. We like projects where good software makes
