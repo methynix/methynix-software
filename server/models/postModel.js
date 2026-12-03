@@ -27,6 +27,11 @@ exports.create = async ({ title, body, image_url }) => {
   return serialize(doc);
 };
 
+exports.update = async (id, { title, body, image_url }) => {
+  const doc = await Post.findByIdAndUpdate(id, { title, body, image_url: image_url || null }, { new: true }).lean();
+  return doc ? serialize(doc) : null;
+};
+
 exports.remove = async (id) => {
   await Post.findByIdAndDelete(id);
 };

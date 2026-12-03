@@ -37,6 +37,15 @@ exports.create = async ({ name, type, summary, url, image_url }) => {
   return serialize(doc);
 };
 
+exports.update = async (id, { name, type, summary, url, image_url }) => {
+  const doc = await Project.findByIdAndUpdate(
+    id,
+    { name, type: type || "web", summary: summary || null, url: url || null, image_url: image_url || null },
+    { new: true }
+  ).lean();
+  return doc ? serialize(doc) : null;
+};
+
 exports.remove = async (id) => {
   await Project.findByIdAndDelete(id);
 };

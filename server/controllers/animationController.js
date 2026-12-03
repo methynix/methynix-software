@@ -17,6 +17,17 @@ exports.create = catchAsync(async (req, res, next) => {
   res.status(201).json({ status: "success", data });
 });
 
+exports.update = catchAsync(async (req, res, next) => {
+  const b = req.body;
+  if (!b.title || !String(b.title).trim()) return next(new AppError("Add a title.", 400));
+  if (!b.video_url && !b.youtube_url) {
+    return next(new AppError("Keep a video or a YouTube link.", 400));
+  }
+  const data = await Animation.update(req.params.id, { ...b, title: String(b.title).trim() });
+  if (!data) return next(new AppError("That animation was not found.", 404));
+  res.status(200).json({ status: "success", data });
+});
+
 exports.remove = catchAsync(async (req, res) => {
   await Animation.remove(req.params.id);
   res.status(200).json({ status: "success" });

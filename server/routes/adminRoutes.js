@@ -61,13 +61,16 @@ router.delete("/reminders/:id", reminderController.remove);
 router.post("/reminders/:id/send", reminderController.sendNow);
 
 router.post("/posts", postController.create);
+router.patch("/posts/:id", postController.update);
 router.delete("/posts/:id", postController.remove);
 
 router.post("/projects", projectController.create);
+router.patch("/projects/:id", projectController.update);
 router.delete("/projects/:id", projectController.remove);
 
 router.post("/animations", animationController.create);
 router.post("/animations/upload-url", animationController.uploadUrl);
+router.patch("/animations/:id", animationController.update);
 router.delete("/animations/:id", animationController.remove);
 
 router.post("/upload", uploadController.uploadImage);
