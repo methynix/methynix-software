@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import apiClient from "../api/apiClient";
 import { ProjectThumb } from "../components/ProjectThumb";
+import { SITE } from "../constants/site";
 import { SkeletonWorkGrid } from "../components/ui/Skeleton";
 
 const typeLabel = {
@@ -157,6 +158,9 @@ export const Work = () => {
       <section className="mt-16">
         <div className="flex items-baseline justify-between border-b border-line pb-3 mb-6">
           <h2 className="font-display text-2xl font-semibold">Animation</h2>
+          <a href={SITE.animation.youtube} target="_blank" rel="noreferrer" className="text-sm text-accent hover:underline">
+            Watch more on YouTube
+          </a>
         </div>
         {reel.length === 0 ? (
           <p className="text-dim">
@@ -187,6 +191,20 @@ export const Work = () => {
             ))}
           </div>
         )}
+        <a
+          href={SITE.animation.github}
+          target="_blank"
+          rel="noreferrer"
+          className="mt-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-line bg-surface p-5 hover:border-sand/40 transition-colors"
+        >
+          <div>
+            <p className="font-display text-lg font-medium">Animation Studio on GitHub</p>
+            <p className="text-sm text-dim mt-1">
+              Our Moho character rigs and a growing library of assets, open for you to explore and reuse.
+            </p>
+          </div>
+          <span className="font-mono text-xs uppercase tracking-label text-accent shrink-0">View repository →</span>
+        </a>
       </section>
       {playing ? <AnimationViewer item={playing} onClose={() => setPlaying(null)} /> : null}
     </div>

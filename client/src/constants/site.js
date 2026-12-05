@@ -16,6 +16,11 @@ export const SITE = {
     zoom: 13,
   },
 
+  animation: {
+    youtube: "https://www.youtube.com/@Methynix-asm",
+    github: "https://github.com/methynix/ANIMATION-STUDIO",
+  },
+
   social: {
     instagram: "",
     linkedin: "",
