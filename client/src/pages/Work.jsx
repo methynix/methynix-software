@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import apiClient from "../api/apiClient";
 import { ProjectThumb } from "../components/ProjectThumb";
+import { UpdatesPrompt, openUpdatesPrompt } from "../components/UpdatesPrompt";
 import { SITE } from "../constants/site";
 import { SkeletonWorkGrid } from "../components/ui/Skeleton";
 
@@ -117,6 +118,7 @@ export const Work = () => {
 
   return (
     <div className="max-w-page mx-auto px-5 md:px-8 py-16 md:py-20">
+      <UpdatesPrompt source="work" />
       <p className="eyebrow mb-5">Work</p>
       <h1 className="font-display text-4xl md:text-5xl font-semibold tracking-tight max-w-3xl leading-tight">
         Things we have built
@@ -125,6 +127,12 @@ export const Work = () => {
         Websites, apps and software we have shipped. New work is added here as it
         goes live.
       </p>
+      <button
+        onClick={openUpdatesPrompt}
+        className="mt-6 px-5 py-2.5 rounded-lg border border-accent/50 text-accent hover:bg-accent hover:text-accentInk transition-colors text-sm font-medium"
+      >
+        Get updates from us
+      </button>
 
       <section className="mt-12">
         <div className="flex items-baseline justify-between border-b border-line pb-3 mb-6">

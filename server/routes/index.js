@@ -7,11 +7,13 @@ const settingsController = require("../controllers/settingsController");
 const overviewController = require("../controllers/overviewController");
 
 const animationController = require("../controllers/animationController");
+const peopleRoutes = require("./peopleRoutes");
 const gymRoutes = require("./gymRoutes");
 
 const router = express.Router();
 
 router.get("/projects", projectController.list);
+router.use("/people", peopleRoutes);
 router.get("/animations", animationController.list);
 router.get("/posts", postController.list);
 router.get("/site/status", settingsController.status);

@@ -1,4 +1,5 @@
 const Message = require("../models/messageModel");
+const Person = require("../models/personModel");
 const { sendContactEmail } = require("../services/mailService");
 const catchAsync = require("../utils/catchAsync");
 
@@ -6,6 +7,9 @@ exports.submit = catchAsync(async (req, res) => {
   const { name, email, phone, need, message } = req.body;
 
   await Message.create({ name, email, phone, need, message });
+  Person.addContact({ name, email, phone, need, message }).catch((err) =>
+    console.error("Could not record contact person:", err.message)
+  );
 
   try {
     await sendContactEmail({ name, email, phone, need, message });

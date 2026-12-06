@@ -18,6 +18,7 @@ const StudioProject = require("../models/studioProjectModel");
 const Note = require("../models/noteModel");
 
 const animationController = require("../controllers/animationController");
+const peopleController = require("../controllers/peopleController");
 const gymRoutes = require("./gymRoutes");
 
 const router = express.Router();
@@ -59,6 +60,11 @@ router.get("/reminders/:id", reminderController.getOne);
 router.patch("/reminders/:id", reminderController.update);
 router.delete("/reminders/:id", reminderController.remove);
 router.post("/reminders/:id/send", reminderController.sendNow);
+
+router.get("/people", peopleController.list);
+router.get("/people/count", peopleController.count);
+router.post("/people/send", peopleController.send);
+router.delete("/people/:id", peopleController.remove);
 
 router.post("/posts", postController.create);
 router.patch("/posts/:id", postController.update);

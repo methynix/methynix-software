@@ -182,3 +182,50 @@ exports.sendContactEmail = async (data) => {
     console.error("Acknowledgement email failed:", err.message);
   }
 };
+
+// ------------------------------------------------------------ interested people
+
+// First entry of FRONTEND_URL is the public site.
+exports.siteUrl = () =>
+  (process.env.FRONTEND_URL || "http://localhost:5173").split(",")[0].trim().replace(/\/+$/, "");
+
+const unsubscribeLink = (token) => `${exports.siteUrl()}/unsubscribe/${token}`;
+
+exports.sendWelcomeSubscriber = async ({ name, to }) => {
+  await send({
+    from: FROM,
+    to,
+    replyTo: TO || undefined,
+    subject: "You are on the Methynix updates list",
+    html: shell(
+      `<h2 style="font-size: 18px;">Welcome, ${escape(name)}</h2>
+       <p style="font-size: 14px; line-height: 1.6;">Thanks for your interest. We will send you news about our work, new projects and animation now and then. No spam.</p>`,
+      "Methynix Software"
+    ),
+  });
+};
+
+// One email per person (so each gets their own unsubscribe link), sent in
+// batches of 100 through Resend.
+exports.sendBulk = async ({ recipients, subject, message }) => {
+  const emails = recipients.map((r) => ({
+    from: FROM,
+    to: r.email,
+    replyTo: TO || undefined,
+    subject,
+    html: shell(
+      `<p style="font-size: 14px; line-height: 1.6;">Hi ${escape(r.name)},</p>${paragraphs(message)}
+       <p style="font-size: 11px; color: #9ca3af; margin-top: 28px;">You get this because you asked to hear from Methynix. <a href="${unsubscribeLink(r.token)}" style="color: #9ca3af;">Unsubscribe</a></p>`,
+      "Methynix Software"
+    ),
+  }));
+  let sent = 0;
+  let failed = 0;
+  for (let i = 0; i < emails.length; i += 100) {
+    const chunk = emails.slice(i, i + 100);
+    const { error } = await resend.batch.send(chunk);
+    if (error) failed += chunk.length;
+    else sent += chunk.length;
+  }
+  return { sent, failed };
+};

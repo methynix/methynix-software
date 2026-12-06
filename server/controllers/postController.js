@@ -1,4 +1,6 @@
 const Post = require("../models/postModel");
+const Person = require("../models/personModel");
+const mail = require("../services/mailService");
 const AppError = require("../utils/appError");
 const catchAsync = require("../utils/catchAsync");
 
@@ -15,6 +17,16 @@ exports.create = catchAsync(async (req, res, next) => {
     return next(new AppError("Add some text for the post.", 400));
   }
   const data = await Post.create(req.body);
+  if (req.body.notify) {
+    // Tell everyone who asked for updates. Failures must not undo the post.
+    Person.recipients("all")
+      .then((list) =>
+        list.length
+          ? mail.sendBulk({ recipients: list, subject: `New from Methynix: ${data.title}`, message: `${data.title}\n\n${data.body}\n\nSee more at ${mail.siteUrl()}/whats-new` })
+          : null
+      )
+      .catch((err) => console.error("Update email failed:", err.message));
+  }
   res.status(201).json({ status: "success", data });
 });
 

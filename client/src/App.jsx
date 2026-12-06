@@ -16,6 +16,7 @@ import { Maintenance } from "./pages/Maintenance";
 import { Login } from "./pages/admin/Login";
 import { Terms } from "./pages/Terms";
 import { Privacy } from "./pages/Privacy";
+import { Unsubscribe } from "./pages/Unsubscribe";
 
 // The staff dashboard (and its PDF tooling) loads only after sign-in, so
 // public visitors never download it.
@@ -36,6 +37,7 @@ const GymPage = named(() => import("./features/gym/admin/GymPage"), "GymPage");
 const Settings = named(() => import("./pages/admin/Settings"), "Settings");
 const Gallery = named(() => import("./pages/admin/Gallery"), "Gallery");
 const Notes = named(() => import("./pages/admin/Notes"), "Notes");
+const People = named(() => import("./pages/admin/People"), "People");
 const Website = named(() => import("./pages/admin/Website"), "Website");
 
 
@@ -104,6 +106,7 @@ const Shell = () => {
         <Route path="/contact" element={<PublicLayout><Contact /></PublicLayout>} />
         <Route path="/terms" element={<PublicLayout><Terms /></PublicLayout>} />
 <Route path="/privacy" element={<PublicLayout><Privacy /></PublicLayout>} />
+        <Route path="/unsubscribe/:token" element={<PublicLayout><Unsubscribe /></PublicLayout>} />
         {/* The Programming Gym: its own layout, loaded only when visited. */}
         <Route element={<Suspense fallback={<div className="min-h-screen bg-ink" />}><GymLayout /></Suspense>}>
           <Route path="/gym" element={<Suspense fallback={null}><GymHome /></Suspense>} />
@@ -132,6 +135,7 @@ const Shell = () => {
           <Route path="gallery" element={<Gallery />} />
           <Route path="gym" element={<GymPage />} />
           <Route path="notes" element={<Notes />} />
+          <Route path="people" element={<People />} />
           <Route path="website" element={<Website />} />
         </Route>
         <Route path="*" element={<PublicLayout><NotFound /></PublicLayout>} />

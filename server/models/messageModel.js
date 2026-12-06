@@ -11,6 +11,8 @@ const messageSchema = new mongoose.Schema({
 
 const Message = mongoose.models.Message || mongoose.model("Message", messageSchema);
 
+exports.Model = Message;
+
 exports.create = async ({ name, email, phone, need, message }) => {
   const doc = await Message.create({
     name,

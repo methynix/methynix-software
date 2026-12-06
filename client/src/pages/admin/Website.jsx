@@ -11,7 +11,7 @@ import { GymPanel } from "../../features/gym/admin/GymPanel";
 // The public website: What's new posts, the Work portfolio and maintenance mode.
 const TABS = ["What's new", "Work", "Animation", "Gym", "Site"];
 
-const emptyPost = { title: "", body: "", image_url: "" };
+const emptyPost = { title: "", body: "", image_url: "", notify: false };
 const emptyProject = { name: "", type: "web", summary: "", url: "", image_url: "" };
 
 // Shared by the three panels: which row is being edited and which is awaiting
@@ -57,7 +57,7 @@ const PostsPanel = ({ showToast }) => {
   const load = () => apiClient.get("/posts").then((r) => setPosts(r.data.data || []));
   useEffect(() => { load(); }, []);
   const rows = useRowActions({ path: "posts", load, showToast, noun: "Update" });
-  const edit = (p) => { setEditingId(p.id); setForm({ title: p.title, body: p.body, image_url: p.image_url || "" }); window.scrollTo({ top: 0, behavior: "smooth" }); };
+  const edit = (p) => { setEditingId(p.id); setForm({ title: p.title, body: p.body, image_url: p.image_url || "", notify: false }); window.scrollTo({ top: 0, behavior: "smooth" }); };
   const reset = () => { setEditingId(null); setForm(emptyPost); };
 
   const create = async (e) => {
@@ -93,6 +93,12 @@ const PostsPanel = ({ showToast }) => {
           folder="methynix-website (new)"
           hint="Select an image from your computer to store in your Cloudflare R2 bucket."
         />
+        {!editingId ? (
+          <label className="flex items-center gap-2 text-sm text-dim cursor-pointer">
+            <input type="checkbox" checked={form.notify} onChange={(e) => setForm({ ...form, notify: e.target.checked })} />
+            Also email this to everyone interested
+          </label>
+        ) : null}
         <button type="submit" disabled={saving} className="w-full py-3 rounded-lg bg-accent text-accentInk font-medium hover:bg-accentDeep hover:text-text transition-colors disabled:opacity-50">
           {saving ? "Saving…" : editingId ? "Save changes" : "Publish update"}
         </button>

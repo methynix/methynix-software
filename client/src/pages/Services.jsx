@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import { UpdatesPrompt } from "../components/UpdatesPrompt";
 import { Button } from "../components/ui/Button";
 
 export const BUILD_CATEGORIES = [
@@ -147,6 +148,7 @@ const additionalServices = [
 
 export const Services = () => (
   <div className="max-w-page mx-auto px-5 md:px-8 py-16 md:py-24">
+    <UpdatesPrompt source="services" />
     {/* Page Header */}
     <div className="max-w-3xl">
       <p className="eyebrow mb-4">Capabilities & Solutions</p>
