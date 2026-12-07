@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { studioApi, clientsApi } from "../../api/adminApi";
+import { studioApi, clientsApi, fileToBase64 } from "../../api/adminApi";
+import { ConfirmModal } from "../../components/ui/ConfirmModal";
 import { useUI } from "../../context/UIContext";
 import { SkeletonProjects } from "../../components/ui/Skeleton";
 import { PageHeader, Button, Dialog, Field, Select, Pill, Empty, fmtDate, toInputDate, dueLabel, dueTone } from "./ui";
@@ -20,6 +21,98 @@ const STATUSES = [
   { value: "done", label: "Done", tone: "neutral" },
 ];
 const statusOf = (v) => STATUSES.find((s) => s.value === v) || STATUSES[0];
+
+const KINDS = [
+  { value: "proposal", label: "Proposal" },
+  { value: "contract", label: "Contract" },
+  { value: "technical", label: "Technical document" },
+  { value: "other", label: "Other" },
+];
+const kindLabel = (v) => (KINDS.find((k) => k.value === v) || KINDS[3]).label;
+const sizeLabel = (n) => (n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
+const MAX_FILE = 20 * 1024 * 1024;
+
+// Documents attached to a mother/hobby project. Stored in R2, opened through a
+// short-lived signed link.
+const ProjectDocs = ({ project, onChange, showToast }) => {
+  const [kind, setKind] = useState("proposal");
+  const [file, setFile] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [toDelete, setToDelete] = useState(null);
+
+  const upload = async () => {
+    if (busy) return;
+    if (!file) return showToast("Choose a file.", "error");
+    if (file.size > MAX_FILE) return showToast("Files must be under 20 MB.", "error");
+    setBusy(true);
+    try {
+      const updated = await studioApi.uploadFile(project.id, {
+        filename: file.name, content_type: file.type, kind, data: await fileToBase64(file),
+      });
+      onChange(updated.files);
+      setFile(null);
+      showToast("Document stored in R2.");
+    } catch (e) {
+      showToast(e.message, "error");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const open = async (f) => {
+    try {
+      window.open(await studioApi.fileUrl(project.id, f.id), "_blank", "noopener");
+    } catch (e) {
+      showToast(e.message, "error");
+    }
+  };
+
+  const remove = async () => {
+    setBusy(true);
+    try {
+      const updated = await studioApi.removeFile(project.id, toDelete.id);
+      onChange(updated.files);
+      setToDelete(null);
+      showToast("Document removed.");
+    } catch (e) {
+      showToast(e.message, "error");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="mt-5 pt-4 border-t border-line">
+      <p className="text-xs font-medium text-dim mb-2">Documents</p>
+      {project.files?.length ? (
+        <div className="space-y-2 mb-3">
+          {project.files.map((f) => (
+            <div key={f.id} className="flex items-center justify-between gap-3 rounded-lg border border-line bg-ink px-3 py-2">
+              <div className="min-w-0">
+                <p className="text-sm truncate">{f.name}</p>
+                <p className="text-xs text-faint">{kindLabel(f.kind)} · {sizeLabel(f.size)} · {fmtDate(f.uploaded_at)}</p>
+              </div>
+              <div className="flex gap-3 text-xs shrink-0">
+                <button onClick={() => open(f)} className="text-accent hover:underline">Open</button>
+                <button onClick={() => setToDelete(f)} className="text-red-300 hover:text-red-200">Delete</button>
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <p className="text-xs text-faint mb-3">No documents yet. Attach the proposal, contract or technical document.</p>
+      )}
+      <div className="flex flex-wrap items-center gap-2">
+        <select value={kind} onChange={(e) => setKind(e.target.value)} className="bg-ink border border-line rounded-lg px-2.5 py-2 text-sm outline-none focus:border-accent">
+          {KINDS.map((k) => <option key={k.value} value={k.value}>{k.label}</option>)}
+        </select>
+        <input type="file" onChange={(e) => setFile(e.target.files?.[0] || null)} key={file ? "f" : "n"} className="text-xs text-dim flex-1 min-w-0" />
+        <Button onClick={upload} disabled={busy || !file}>{busy ? "Working…" : "Upload"}</Button>
+      </div>
+      <ConfirmModal open={Boolean(toDelete)} busy={busy} message={`Delete "${toDelete?.name}"? The file is removed from R2.`} onConfirm={remove} onCancel={() => setToDelete(null)} />
+    </div>
+  );
+};
 
 const blank = (category) => ({ name: "", category, status: "idea", description: "", url: "", deadline: "" });
 
@@ -104,6 +197,7 @@ export const Projects = () => {
                 {p.description ? <p className="text-sm text-dim mt-2 line-clamp-3 whitespace-pre-wrap">{p.description}</p> : null}
                 <div className="flex items-center justify-between mt-4 text-xs">
                   {p.deadline && p.status !== "done" ? <span className={dueTone(p.deadline)}>Due {fmtDate(p.deadline)} · {dueLabel(p.deadline)}</span> : <span className="text-faint">{p.status === "done" || ["completed", "delivered"].includes(p.clientStatus) ? "Finished" : "No deadline"}</span>}
+                  {p.files?.length ? <span className="text-faint">{p.files.length} {p.files.length === 1 ? "document" : "documents"}</span> : null}
                   {p.url ? <a href={p.url} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} className="text-accent">Open ↗</a> : null}
                 </div>
               </>
@@ -148,6 +242,11 @@ export const Projects = () => {
               <Field label="Link" value={form.url} onChange={(e) => setForm({ ...form, url: e.target.value })} placeholder="https://" />
             </div>
             <Field label="Description" type="textarea" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
+            {form.id ? (
+              <ProjectDocs project={form} showToast={showToast} onChange={(files) => { setForm((f) => ({ ...f, files })); load(); }} />
+            ) : (
+              <p className="text-xs text-faint pt-2">Save the project first, then you can attach documents.</p>
+            )}
           </div>
         ) : null}
       </Dialog>

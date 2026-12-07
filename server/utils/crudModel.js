@@ -3,10 +3,10 @@ const mongoose = require("mongoose");
 // Shared list/create/update/remove helpers for the simple admin collections
 // (infrastructure, studio projects, notes). `fields` whitelists what the API
 // may write; everything else (reminders_sent, timestamps) is server-owned.
-module.exports = (Model, { fields, sort = { created_at: -1 } }) => {
+module.exports = (Model, { fields, sort = { created_at: -1 }, transform = (o) => o }) => {
   const serialize = (d) => {
     const { _id, __v, reminders_sent, ...rest } = d;
-    return { id: _id.toString(), ...rest };
+    return transform({ id: _id.toString(), ...rest });
   };
 
   const pick = (input) => {

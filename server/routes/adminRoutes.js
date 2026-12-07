@@ -19,6 +19,7 @@ const Note = require("../models/noteModel");
 
 const animationController = require("../controllers/animationController");
 const peopleController = require("../controllers/peopleController");
+const studioFiles = require("../controllers/studioFilesController");
 const gymRoutes = require("./gymRoutes");
 
 const router = express.Router();
@@ -114,6 +115,10 @@ router.post("/gallery/link", galleryController.link);
 router.get("/gallery/:id/url", galleryController.url);
 router.patch("/gallery/:id", galleryController.update);
 router.delete("/gallery/:id", galleryController.remove);
+
+router.post("/studio-projects/:id/files", studioFiles.upload);
+router.get("/studio-projects/:id/files/:fileId/url", studioFiles.url);
+router.delete("/studio-projects/:id/files/:fileId", studioFiles.remove);
 
 crudRoutes("/payments", paymentController);
 crudRoutes("/infrastructure", crudController(Infrastructure, { label: "item", required: ["name"] }));

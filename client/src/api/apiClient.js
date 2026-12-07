@@ -39,4 +39,37 @@ apiClient.interceptors.response.use(
   }
 );
 
+// Double-click guard for every write in the app. An identical request (same
+// method, URL and body) that is already running, or that a POST just finished
+// moments ago, is answered with the first request's result instead of being
+// sent again. So clicking "Add" twice creates one record, everywhere.
+const signature = (data) => {
+  if (data === undefined || data === null) return "";
+  const text = typeof data === "string" ? data : JSON.stringify(data) || "";
+  return text.length > 600 ? `${text.length}:${text.slice(0, 300)}${text.slice(-300)}` : text;
+};
+const inFlight = new Map();
+const AFTER_POST_MS = 1500;
+
+const guard = (method, hasBody) => {
+  const original = apiClient[method].bind(apiClient);
+  apiClient[method] = (url, ...args) => {
+    const data = hasBody ? args[0] : undefined;
+    const key = `${method} ${url} ${signature(data)}`;
+    if (inFlight.has(key)) return inFlight.get(key);
+    const request = original(url, ...args);
+    inFlight.set(key, request);
+    const release = () => inFlight.delete(key);
+    request.then(
+      () => (method === "post" ? setTimeout(release, AFTER_POST_MS) : release()),
+      release
+    );
+    return request;
+  };
+};
+guard("post", true);
+guard("put", true);
+guard("patch", true);
+guard("delete", false);
+
 export default apiClient;

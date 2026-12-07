@@ -63,7 +63,12 @@ export const settingsApi = {
   setFinance: (body) => apiClient.patch("/admin/settings/finance", body).then(data),
 };
 export const infrastructureApi = crud("infrastructure");
-export const studioApi = crud("studio-projects");
+export const studioApi = {
+  ...crud("studio-projects"),
+  uploadFile: (id, body) => apiClient.post(`/admin/studio-projects/${id}/files`, body, SLOW).then(data),
+  fileUrl: (id, fileId) => apiClient.get(`/admin/studio-projects/${id}/files/${fileId}/url`).then((r) => r.data.url),
+  removeFile: (id, fileId) => apiClient.delete(`/admin/studio-projects/${id}/files/${fileId}`).then(data),
+};
 export const notesApi = crud("notes");
 
 export const fileToBase64 = (file) =>
