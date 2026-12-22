@@ -7,16 +7,18 @@ import { ProposalForm } from "./forms/ProposalForm";
 import { AgreementForm } from "./forms/AgreementForm";
 import { TechnicalForm } from "./forms/TechnicalForm";
 import { ReceiptForm } from "./forms/ReceiptForm";
+import { InvoiceForm } from "./forms/InvoiceForm";
 import { downloadPdf, previewPdf, toBase64, pdfFilename } from "./pdf/render";
-import { createDocument, updateDocument } from "./documentsApi";
+import { downloadDocx, toDocxBase64, docxFilename } from "./docx/exportDocx";
+import { createDocument, updateDocument, archiveDocument } from "./documentsApi";
 import { clientsApi } from "../../api/adminApi";
 
-const FORMS = { proposal: ProposalForm, contract: AgreementForm, technical: TechnicalForm, receipt: ReceiptForm };
+const FORMS = { proposal: ProposalForm, contract: AgreementForm, technical: TechnicalForm, invoice: InvoiceForm, receipt: ReceiptForm };
 
 const firstName = (name = "") => name.trim().split(/\s+/)[0] || "there";
 
 // Default email wording for each document type.
-export const defaultEmail = (doc) => {
+const defaultEmail = (doc) => {
   const d = doc.data || {};
   const brand = getBrand(d.brand);
   const ref = d.reference || doc.number;
@@ -27,12 +29,14 @@ export const defaultEmail = (doc) => {
     proposal: `Thank you for the opportunity to work with you. Please find attached our project proposal (${ref}) for ${title}. It covers the system overview, the services involved, the costs and the estimated timeline.\n\nWe would be glad to walk you through it or answer any questions.`,
     contract: `Please find attached the Software Development Agreement (${ref}) for ${title}. Kindly review it, sign it and send us back a signed copy.\n\nOnce the agreement is signed, the ${toNumber(d.depositPercent) || 40}% deposit initiates the project.`,
     technical: `Please find attached the technical document (${ref}) for ${title}. It explains how the system will be built. Kindly review it and let us know if anything does not match what we agreed.`,
+    invoice: `Please find attached Invoice ${ref} for ${title}. Kindly review the payment details and due date stated on the invoice, and let us know if you need any clarification.`,
     receipt: "Thank you for your payment. Please find your receipt attached.",
   };
   const subjects = {
     proposal: `Project proposal ${ref} — ${title}`,
     contract: `Software Development Agreement ${ref} — ${title}`,
     technical: `Technical document ${ref} — ${title}`,
+    invoice: `Invoice ${ref} — ${title}`,
     receipt: `Payment receipt — ${brand.shortName}`,
   };
   return {
@@ -83,7 +87,7 @@ export const DocumentEditor = ({ doc, onChange, docId, onSaved, project, onProje
     }
   };
 
-  const save = async () => {
+  const save = async ({ archiveToR2 = false } = {}) => {
     if (!doc.client?.name?.trim()) throw new Error("Add the client name first.");
     const payload = {
       type: doc.type,
@@ -95,8 +99,36 @@ export const DocumentEditor = ({ doc, onChange, docId, onSaved, project, onProje
       status: doc.status,
     };
     const saved = docId ? await updateDocument(docId, payload) : await createDocument(payload);
-    onChange({ ...doc, number: saved.number });
+    const full = { ...doc, number: saved.number };
+    onChange(full);
     await onSaved?.(saved);
+
+    // Automatically store an organized PDF copy in Cloudflare R2 under the client's folder.
+    if (archiveToR2) {
+      try {
+        const pdfB64 = await toBase64(full);
+        if (project?.id) {
+          const res = await clientsApi.deliver(project.id, {
+            doc_id: saved.id,
+            filename: pdfFilename(full),
+            pdf: pdfB64,
+            email: null,
+          });
+          onProjectChange?.(res.data);
+          return { ...saved, archivedToR2: Boolean(res.stored) };
+        } else {
+          const res = await archiveDocument(saved.id, {
+            filename: pdfFilename(full),
+            content_type: "application/pdf",
+            data: pdfB64,
+          });
+          return { ...saved, archivedToR2: Boolean(res.stored), r2_key: res.key };
+        }
+      } catch {
+        // Keep DB save successful even if R2 is not configured locally.
+        return { ...saved, archivedToR2: false };
+      }
+    }
     return saved;
   };
 
@@ -107,6 +139,23 @@ export const DocumentEditor = ({ doc, onChange, docId, onSaved, project, onProje
     const res = await clientsApi.deliver(project.id, { doc_id: saved.id, filename: pdfFilename(full), pdf, email });
     onProjectChange?.(res.data);
     return res;
+  };
+
+  const handleDownloadWord = async () => {
+    downloadDocx(doc);
+    // Also store an organized editable Word copy in R2 if already saved (or if client name is filled).
+    if (docId) {
+      try {
+        const data = await toDocxBase64(doc);
+        await archiveDocument(docId, {
+          filename: docxFilename(doc),
+          content_type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+          data,
+        });
+      } catch {
+        // Best-effort archive on direct download.
+      }
+    }
   };
 
   return (
@@ -169,12 +218,26 @@ export const DocumentEditor = ({ doc, onChange, docId, onSaved, project, onProje
         <button disabled={Boolean(busy)} onClick={() => run("download", () => downloadPdf(doc))} className={`${btn} border border-accent/40 text-accent hover:bg-accent/10`}>
           {busy === "download" ? "Building…" : "Download PDF"}
         </button>
+        <button disabled={Boolean(busy)} onClick={() => run("word", handleDownloadWord)} className={`${btn} border border-line text-text hover:border-accent`}>
+          {busy === "word" ? "Building…" : "Download Word (.docx)"}
+        </button>
         <button
           disabled={Boolean(busy)}
-          onClick={() => run("save", async () => { const s = await save(); showToast(docId ? "Saved." : `Saved as ${s.number}.`); })}
+          onClick={() =>
+            run("save", async () => {
+              const s = await save({ archiveToR2: true });
+              showToast(
+                s.archivedToR2
+                  ? `${docId ? "Saved" : `Saved as ${s.number}`} & archived to Cloudflare R2.`
+                  : docId
+                  ? "Saved."
+                  : `Saved as ${s.number}.`
+              );
+            })
+          }
           className={`${btn} bg-accent text-accentInk font-medium hover:bg-accentDeep hover:text-text`}
         >
-          {busy === "save" ? "Saving…" : "Save"}
+          {busy === "save" ? "Saving & archiving…" : "Save"}
         </button>
         {project ? (
           <>

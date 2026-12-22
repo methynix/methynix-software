@@ -51,6 +51,7 @@ export const FILE_CATEGORIES = [
   { value: "technical_doc", label: "Technical document" },
   { value: "proposal", label: "Proposal" },
   { value: "contract", label: "Contract" },
+  { value: "invoice", label: "Invoice" },
   { value: "receipt", label: "Receipt" },
   { value: "other", label: "Other" },
 ];

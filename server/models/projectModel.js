@@ -38,6 +38,7 @@ exports.create = async ({ name, type, summary, url, image_url }) => {
 };
 
 exports.update = async (id, { name, type, summary, url, image_url }) => {
+  if (!mongoose.isValidObjectId(id)) return null;
   const doc = await Project.findByIdAndUpdate(
     id,
     { name, type: type || "web", summary: summary || null, url: url || null, image_url: image_url || null },
@@ -47,5 +48,6 @@ exports.update = async (id, { name, type, summary, url, image_url }) => {
 };
 
 exports.remove = async (id) => {
-  await Project.findByIdAndDelete(id);
+  if (!mongoose.isValidObjectId(id)) return null;
+  return Project.findByIdAndDelete(id);
 };

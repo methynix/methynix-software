@@ -8,29 +8,34 @@ import { STAGES } from "./constants";
 
 const MONTH = (key) => new Date(`${key}-01T00:00:00`).toLocaleDateString("en-GB", { month: "short" });
 
-// Single-series column chart of development revenue per month.
+// Column chart of development revenue vs. expenses per month.
 export const RevenueChart = ({ months }) => {
   const [hover, setHover] = useState(null);
-  const max = Math.max(...months.map((m) => m.revenue), 1);
-  const total = months.reduce((s, m) => s + m.revenue, 0);
+  const max = Math.max(...months.map((m) => Math.max(m.revenue || 0, m.expenses || 0)), 1);
+  const totalRev = months.reduce((s, m) => s + (m.revenue || 0), 0);
+  const totalExp = months.reduce((s, m) => s + (m.expenses || 0), 0);
 
-  if (!total) return <Empty>No development payments recorded in the last 12 months.</Empty>;
+  if (!totalRev && !totalExp) return <Empty>No revenue or expenses recorded in the active period.</Empty>;
 
   return (
     <div>
-      <div className="relative h-48 flex items-end gap-[2px] border-b border-line" onMouseLeave={() => setHover(null)}>
+      <div className="relative h-48 flex items-end gap-1 border-b border-line" onMouseLeave={() => setHover(null)}>
         {months.map((m, i) => (
           <div
             key={m.month}
-            className="flex-1 h-full flex items-end cursor-default"
+            className="flex-1 h-full flex items-end gap-[2px] cursor-default"
             onMouseEnter={() => setHover(i)}
             onFocus={() => setHover(i)}
             tabIndex={0}
-            aria-label={`${MONTH(m.month)} ${m.month.slice(0, 4)}: ${money(m.revenue)}`}
+            aria-label={`${MONTH(m.month)} ${m.month.slice(0, 4)}: Revenue ${money(m.revenue)}, Expenses ${money(m.expenses || 0)}`}
           >
             <div
-              className={`w-full rounded-t-[4px] transition-colors ${hover === i ? "bg-accent" : "bg-accent/70"}`}
-              style={{ height: `${(m.revenue / max) * 100}%`, minHeight: m.revenue ? 2 : 0 }}
+              className={`flex-1 rounded-t-[3px] transition-colors ${hover === i ? "bg-accent" : "bg-accent/75"}`}
+              style={{ height: `${((m.revenue || 0) / max) * 100}%`, minHeight: m.revenue ? 2 : 0 }}
+            />
+            <div
+              className={`flex-1 rounded-t-[3px] transition-colors ${hover === i ? "bg-sand" : "bg-sand/65"}`}
+              style={{ height: `${((m.expenses || 0) / max) * 100}%`, minHeight: m.expenses ? 2 : 0 }}
             />
           </div>
         ))}
@@ -40,18 +45,22 @@ export const RevenueChart = ({ months }) => {
             style={{ left: `${((hover + 0.5) / months.length) * 100}%`, transform: "translate(-50%, -100%)" }}
           >
             <p className="text-dim">{MONTH(months[hover].month)} {months[hover].month.slice(0, 4)}</p>
-            <p className="font-medium tabular-nums">{money(months[hover].revenue)}</p>
+            <p className="font-medium tabular-nums text-accent">Rev: {money(months[hover].revenue)}</p>
+            <p className="font-medium tabular-nums text-sand">Exp: {money(months[hover].expenses || 0)}</p>
+            <p className="font-medium tabular-nums text-text">Net: {money((months[hover].revenue || 0) - (months[hover].expenses || 0))}</p>
           </div>
         ) : null}
       </div>
-      <div className="flex gap-[2px] mt-2">
+      <div className="flex gap-1 mt-2">
         {months.map((m, i) => (
           <span key={m.month} className="flex-1 text-center text-[10px] text-faint">
             {i % 2 === 0 || months.length <= 6 ? MONTH(m.month) : ""}
           </span>
         ))}
       </div>
-      <p className="text-xs text-faint mt-3">Peak month {shortMoney(max)} · 12-month total {money(total)}</p>
+      <p className="text-xs text-faint mt-3">
+        Peak {shortMoney(max)} · 12-month Revenue {money(totalRev)} · Expenses {money(totalExp)} · Net {money(totalRev - totalExp)}
+      </p>
     </div>
   );
 };
@@ -65,7 +74,6 @@ const KIND_LINK = {
   reminder: () => "/admin/dashboard/reminders",
 };
 
-// Follows the clock of whoever opens the dashboard.
 const greeting = () => {
   const h = new Date().getHours();
   return h < 12 ? "morning" : h < 18 ? "afternoon" : "evening";
@@ -94,7 +102,6 @@ export const Overview = () => {
 
   if (!data) return <SkeletonOverview />;
   const t = data.totals;
-  const pct = (k) => `${Math.round(data.split[k] * 100)}%`;
   const funnel = STAGES.filter((s) => !["on_hold", "lost"].includes(s.key));
   const maxStage = Math.max(...funnel.map((s) => data.pipeline[s.key] || 0), 1);
 
@@ -106,6 +113,9 @@ export const Overview = () => {
         actions={
           <>
             <Button variant="ghost" onClick={sendReminders} disabled={sending}>{sending ? "Checking…" : "Send reminders now"}</Button>
+            <Link to="/admin/dashboard/reports" className="px-3.5 py-2 rounded-lg text-sm border border-line text-dim hover:text-text transition-colors">
+              Reports
+            </Link>
             <Link to="/admin/dashboard/clients?new=1" className="px-3.5 py-2 rounded-lg text-sm bg-accent text-accentInk font-medium hover:bg-accentDeep hover:text-text transition-colors">
               New lead
             </Link>
@@ -113,20 +123,28 @@ export const Overview = () => {
         }
       />
 
+      {data.finance_reset_at ? (
+        <div className="mb-4 px-4 py-2.5 rounded-xl border border-sand/30 bg-sand/10 text-xs text-sand flex flex-wrap items-center justify-between gap-2">
+          <span>
+            Dashboard financial counters started fresh on <strong>{new Date(data.finance_reset_at).toLocaleString()}</strong>. Bank balance and all client/historical records remain intact.
+          </span>
+          <Link to="/admin/dashboard/reports" className="underline font-medium">View full historical reports →</Link>
+        </div>
+      ) : null}
+
       <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 md:gap-4">
-        <Stat label="Total revenue (development)" value={money(t.revenue)} hint={`${money(t.revenue_this_year)} this year`} />
-        <Stat label={`Savings · ${pct("savings")}`} value={money(t.savings)} tone="accent" hint="For future dreams" />
-        <Stat label={`Mastercard · ${pct("mastercard")}`} value={money(t.mastercard)} hint="Online bills & subscriptions" />
-        <Stat label={`Expenses · ${pct("expenses")}`} value={money(t.expenses)} hint="Running costs" />
-        <Stat label="Bank balance (set aside)" value={money(data.bank_balance)} tone="accent" hint={data.bank_balance_updated_at ? `For future plans · updated ${fmtDate(data.bank_balance_updated_at)}` : "Set it in Settings"} />
-        <Stat label="Revenue this month" value={money(t.revenue_this_month)} />
+        <Stat label="Gross revenue (development)" value={money(t.revenue)} hint={`${money(t.revenue_this_year)} this year`} />
+        <Stat label="Total expenses" value={money(t.expenses)} tone="sand" hint={`OpEx ${money(t.operating_expenses)} · Assets ${money(t.capital_expenses)}`} />
+        <Stat label="Net profit / (loss)" value={money(t.net_profit)} tone={t.net_profit >= 0 ? "accent" : "sand"} hint={`Margin ${t.profit_margin}% · Revenue minus expenses`} />
+        <Stat label="Bank balance (set aside)" value={money(data.bank_balance)} tone="accent" hint={data.bank_balance_updated_at ? `Updated ${fmtDate(data.bank_balance_updated_at)}` : "Set it in Settings"} />
+        <Stat label="This month (rev / exp)" value={money(t.revenue_this_month)} hint={`Expenses: ${money(t.expenses_this_month)}`} />
         <Stat label="Outstanding from clients" value={money(t.outstanding)} tone="sand" hint="Signed work not yet paid" />
         <Stat label="Open leads" value={data.counts.open_leads} hint={t.pipeline_value ? `${money(t.pipeline_value)} quoted` : "Before signing"} />
         <Stat label="Active client projects" value={data.counts.active_clients} hint={`${data.counts.completed} completed · ${data.counts.maintenance || 0} in maintenance`} />
       </div>
 
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-4 mt-4">
-        <Card title="Development revenue, last 12 months" className="xl:col-span-2">
+        <Card title="Revenue vs. Expenses, last 12 months" className="xl:col-span-2">
           <RevenueChart months={data.months} />
         </Card>
 
@@ -154,7 +172,7 @@ export const Overview = () => {
         </Card>
       </div>
 
-      <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 mt-4">
+      <div className="grid grid-cols-1 xl:grid-cols-3 gap-4 mt-4">
         <Card title="Pipeline" actions={<Link to="/admin/dashboard/clients" className="text-xs text-accent">Open board →</Link>}>
           <ul className="space-y-2">
             {funnel.map((s) => {
@@ -190,8 +208,26 @@ export const Overview = () => {
             </ul>
           )}
         </Card>
-      </div>
 
+        <Card title="Recent expenses" actions={<Link to="/admin/dashboard/finance" className="text-xs text-accent">Manage →</Link>} padded={false}>
+          {!data.recent_expenses?.length ? (
+            <p className="p-5 text-sm text-dim">No expenses recorded yet.</p>
+          ) : (
+            <ul className="divide-y divide-line">
+              {data.recent_expenses.map((e) => (
+                <li key={e.id} className="flex items-center gap-3 px-5 py-3">
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-medium truncate">{e.title}</p>
+                    <p className="text-xs text-faint truncate">{e.category.replace(/_/g, " ")} · {fmtDate(e.date)}</p>
+                  </div>
+                  <Pill tone={e.expense_type === "capital" ? "blue" : "neutral"}>{e.expense_type === "capital" ? "asset" : "OpEx"}</Pill>
+                  <span className="text-sm tabular-nums text-sand">{money(e.amount)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+      </div>
     </>
   );
 };

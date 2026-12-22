@@ -35,6 +35,7 @@ exports.create = async ({ title, summary, thumbnail_url, video_url, youtube_url 
   );
 
 exports.update = async (id, { title, summary, thumbnail_url, video_url, youtube_url }) => {
+  if (!mongoose.isValidObjectId(id)) return null;
   const doc = await Animation.findByIdAndUpdate(
     id,
     { title, summary: summary || null, thumbnail_url: thumbnail_url || null, video_url: video_url || null, youtube_url: youtube_url || null },
@@ -44,5 +45,6 @@ exports.update = async (id, { title, summary, thumbnail_url, video_url, youtube_
 };
 
 exports.remove = async (id) => {
-  await Animation.findByIdAndDelete(id);
+  if (!mongoose.isValidObjectId(id)) return null;
+  return Animation.findByIdAndDelete(id);
 };

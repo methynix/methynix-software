@@ -12,6 +12,7 @@ export const DOC_TYPES = [
   { key: "proposal", label: "Proposal", blurb: "Project proposal (system overview) and costs." },
   { key: "contract", label: "Contract", blurb: "Software development agreement." },
   { key: "technical", label: "Technical doc", blurb: "System design document for the build." },
+  { key: "invoice", label: "Invoice", blurb: "Itemized billing invoice with due date and payment instructions." },
   { key: "receipt", label: "Receipt", blurb: "Confirm a payment received." },
 ];
 

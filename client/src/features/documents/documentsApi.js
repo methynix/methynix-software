@@ -18,3 +18,6 @@ export const deleteDocument = (id) =>
   apiClient.delete(`/admin/documents/${id}`).then((r) => r.data);
 
 export const getDocument = (id) => apiClient.get(`/admin/documents/${id}`).then((r) => r.data.data);
+
+export const archiveDocument = (id, payload) =>
+  apiClient.post(`/admin/documents/${id}/archive`, payload, { timeout: 120000 }).then((r) => r.data);

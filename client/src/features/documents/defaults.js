@@ -354,6 +354,41 @@ const technicalData = (brandKey, project, proposal) => {
   };
 };
 
+// ---------------------------------------------------------------- invoice
+
+const addDaysISO = (days = 14) => {
+  const d = new Date();
+  d.setDate(d.getDate() + days);
+  return d.toISOString().slice(0, 10);
+};
+
+const invoiceData = (brandKey, project) => {
+  const brand = getBrand(brandKey);
+  const amount = project?.quote ? String(project.quote) : "";
+  return {
+    brand: brandKey,
+    reference: makeReference(brandKey, "invoice", project?.ref_no),
+    date: todayISO(),
+    dueDate: addDaysISO(14),
+    projectTitle: project?.name || "",
+    items: [
+      {
+        description: project?.name ? `${project.name} — Software Design & Development` : "",
+        quantity: "1",
+        unitPrice: amount,
+      },
+    ],
+    discount: "0",
+    taxRate: "0",
+    amountPaid: project?.paid ? String(project.paid) : "0",
+    amountInWords: "",
+    paymentInstructions: `Mobile Money: ${brand.paymentMobile}\nOr contact ${brand.email} for CRDB bank transfer details.`,
+    notes: "Please include the invoice reference number on your payment transfer. Payment is due by the due date stated above.",
+    preparedBy: brand.preparer,
+    signature: DEFAULT_SIGNATURE,
+  };
+};
+
 // ---------------------------------------------------------------- receipt
 
 const receiptData = (brandKey, project) => ({
@@ -382,6 +417,9 @@ export const defaultWorking = (type, { brand = "methynix", project = null, propo
     doc.total = toNumber(doc.data.totalFee);
   } else if (type === "technical") {
     doc.data = technicalData(brand, project, proposal);
+  } else if (type === "invoice") {
+    doc.data = invoiceData(brand, project);
+    doc.total = project?.quote ? Number(project.quote) : 0;
   } else {
     doc.data = receiptData(brand, project);
     doc.total = toNumber(doc.data.totalAmount);
@@ -399,5 +437,9 @@ export const rebrand = (doc, brandKey, project) => {
     if (prev && nextPrefix && doc.data.reference.startsWith(prev)) data.reference = nextPrefix + doc.data.reference.slice(prev.length);
   }
   if (doc.type === "receipt") data.receivedByName = getBrand(brandKey).operator;
+  if (doc.type === "invoice") {
+    data.preparedBy = getBrand(brandKey).preparer;
+    data.paymentInstructions = `Mobile Money: ${getBrand(brandKey).paymentMobile}\nOr contact ${getBrand(brandKey).email} for CRDB bank transfer details.`;
+  }
   return { ...doc, data };
 };

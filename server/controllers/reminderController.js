@@ -51,8 +51,33 @@ exports.getOne = catchAsync(async (req, res, next) => {
   res.status(200).json({ status: "success", data });
 });
 
+const ALLOWED_STATUSES = ["pending", "sent", "cancelled"];
+
 exports.update = catchAsync(async (req, res, next) => {
-  const data = await Reminder.update(req.params.id, req.body);
+  const patch = {};
+  if (req.body.title !== undefined) {
+    if (!String(req.body.title).trim()) return next(new AppError("Reminder title cannot be empty.", 400));
+    patch.title = String(req.body.title).trim();
+  }
+  if (req.body.body !== undefined) {
+    if (!String(req.body.body).trim()) return next(new AppError("Reminder body cannot be empty.", 400));
+    patch.body = String(req.body.body).trim();
+  }
+  if (req.body.due_date !== undefined) {
+    const d = new Date(req.body.due_date);
+    if (isNaN(d.getTime())) return next(new AppError("Please provide a valid date for the reminder.", 400));
+    patch.due_date = d;
+  }
+  if (req.body.recipient !== undefined) patch.recipient = String(req.body.recipient).trim();
+  if (req.body.sender !== undefined) patch.sender = String(req.body.sender).trim();
+  if (req.body.status !== undefined) {
+    if (!ALLOWED_STATUSES.includes(req.body.status)) {
+      return next(new AppError("Invalid reminder status.", 400));
+    }
+    patch.status = req.body.status;
+  }
+
+  const data = await Reminder.update(req.params.id, patch);
   if (!data) return next(new AppError("Reminder not found.", 404));
 
   if (data.status === "pending" && new Date(data.due_date) <= new Date()) {

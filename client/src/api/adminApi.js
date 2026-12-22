@@ -58,9 +58,27 @@ export const paymentsApi = {
   create: (body) => apiClient.post("/admin/payments", body).then((r) => Object.assign(r.data.data, { note: r.data.note || "" })),
 };
 
+export const expensesApi = {
+  ...crud("expenses"),
+  categories: () => apiClient.get("/admin/expenses/categories").then(data),
+};
+
+export const reportsApi = {
+  generate: (params) => apiClient.get("/admin/reports/generate", { params }).then(data),
+  archive: (payload) => apiClient.post("/admin/reports/archive", payload, SLOW).then((r) => r.data),
+};
+
+export const auditApi = {
+  listLogs: (params) => apiClient.get("/admin/audit-logs", { params }).then(data),
+  listLockouts: () => apiClient.get("/admin/security/lockouts").then(data),
+  unbanIp: (id) => apiClient.post(`/admin/security/lockouts/${id}/unban`).then(data),
+};
+
 export const settingsApi = {
   getFinance: () => apiClient.get("/admin/settings/finance").then(data),
   setFinance: (body) => apiClient.patch("/admin/settings/finance", body).then(data),
+  resetFinance: (note = "") => apiClient.post("/admin/settings/finance/reset", { note }).then(data),
+  clearFinanceReset: () => apiClient.post("/admin/settings/finance/reset/clear").then(data),
 };
 export const infrastructureApi = crud("infrastructure");
 export const studioApi = {

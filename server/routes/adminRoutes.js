@@ -1,6 +1,7 @@
 const express = require("express");
 const rateLimit = require("express-rate-limit");
 const auth = require("../middleware/auth");
+const { adminAuditMiddleware } = require("../services/auditService");
 const authController = require("../controllers/authController");
 const postController = require("../controllers/postController");
 const projectController = require("../controllers/projectController");
@@ -8,6 +9,9 @@ const settingsController = require("../controllers/settingsController");
 const documentController = require("../controllers/documentController");
 const clientProjectController = require("../controllers/clientProjectController");
 const paymentController = require("../controllers/paymentController");
+const expenseController = require("../controllers/expenseController");
+const reportController = require("../controllers/reportController");
+const auditController = require("../controllers/auditController");
 const overviewController = require("../controllers/overviewController");
 const reminderController = require("../controllers/reminderController");
 const crudController = require("../controllers/crudController");
@@ -24,9 +28,9 @@ const gymRoutes = require("./gymRoutes");
 
 const router = express.Router();
 
-// Login keeps a tight limit against password guessing.
+// Login rate limiter backs up the persistent exponential IP lockout & permanent ban.
 const loginLimiter = rateLimit({
-  max: 20,
+  max: 30,
   windowMs: 15 * 60 * 1000,
   message: { status: "fail", message: "Too many sign-in attempts. Please try again later." },
 });
@@ -41,6 +45,7 @@ const passwordLimiter = rateLimit({
 router.post("/login", loginLimiter, authController.login);
 
 router.use(auth);
+router.use(adminAuditMiddleware);
 
 router.post("/change-password", passwordLimiter, authController.changePassword);
 
@@ -53,6 +58,15 @@ const crudRoutes = (path, controller) => {
 
 router.get("/overview", overviewController.overview);
 router.post("/reminders/run", overviewController.runReminders);
+
+// System Audit Logs & Security Lockouts
+router.get("/audit-logs", auditController.listLogs);
+router.get("/security/lockouts", auditController.listLockouts);
+router.post("/security/lockouts/:id/unban", auditController.unbanIp);
+
+// Financial Reports Engine
+router.get("/reports/generate", reportController.generate);
+router.post("/reports/archive", reportController.archive);
 
 // Custom scheduled reminders
 router.get("/reminders", reminderController.list);
@@ -84,12 +98,15 @@ router.post("/upload", uploadController.uploadImage);
 
 router.get("/settings/finance", settingsController.getFinance);
 router.patch("/settings/finance", settingsController.setFinance);
+router.post("/settings/finance/reset", settingsController.resetFinance);
+router.post("/settings/finance/reset/clear", settingsController.clearFinanceReset);
 router.patch("/site", settingsController.setMaintenance);
 
 router.get("/documents", documentController.list);
 router.get("/documents/next", documentController.nextNumber);
 router.get("/documents/:id", documentController.getOne);
 router.post("/documents", documentController.create);
+router.post("/documents/:id/archive", documentController.archive);
 router.patch("/documents/:id", documentController.update);
 router.delete("/documents/:id", documentController.remove);
 
@@ -121,6 +138,8 @@ router.get("/studio-projects/:id/files/:fileId/url", studioFiles.url);
 router.delete("/studio-projects/:id/files/:fileId", studioFiles.remove);
 
 crudRoutes("/payments", paymentController);
+router.get("/expenses/categories", expenseController.categories);
+crudRoutes("/expenses", expenseController);
 crudRoutes("/infrastructure", crudController(Infrastructure, { label: "item", required: ["name"] }));
 crudRoutes("/studio-projects", crudController(StudioProject, { label: "project", required: ["name"] }));
 crudRoutes("/notes", crudController(Note, { label: "note" }));

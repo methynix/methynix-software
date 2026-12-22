@@ -72,6 +72,15 @@
   .link-underline:hover {
     background-size: 100% 1px;
   }
+
+  /* Smooth scrolling without a visible scrollbar (used in the admin sidebar). */
+  .no-scrollbar {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
 }
 
 @keyframes skeleton-shimmer {

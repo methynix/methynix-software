@@ -144,10 +144,11 @@ export const AgreementPDF = ({ doc, assets = {} }) => {
                 </Clause>
               ) : null}
               <Clause n={`${s}.${++c}`}>
-                Any change to the scope described in the Proposal must be agreed in writing by both Parties. Where more
-                than three (3) additional features or functional enhancements are requested by the Client during development,
-                such additions shall be treated as out-of-scope work requiring an additional fee and an extension of the delivery
-                timeline.
+                Any change to the scope described in the Proposal must be agreed in writing by both Parties. Up to three
+                (3) minor adjustments within the agreed scope may be accommodated; however, where more than three (3)
+                additional features or functional enhancements are added into the System, such additions shall be treated
+                as out-of-scope work requiring additional money to be paid by the Client (at a fee agreed in writing prior
+                to implementation) and a corresponding extension of the delivery timeline.
               </Clause>
             </View>
           );

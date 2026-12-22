@@ -76,10 +76,8 @@ export const ClientDetail = () => {
   const s = stage(project.status);
   const R = project.readiness;
   const pctDep = project.deposit_percent || 40;
-  const split = project.finance?.split || { savings: 0.5, mastercard: 0.1, expenses: 0.4 };
   const deposit = R.deposit_due;
   const balance = R.balance;
-  const pct = (k) => `${Math.round(split[k] * 100)}%`;
   // Amount that fits each payment type, so recording one is a single click.
   const suggest = (stage) => String(stage === "deposit" ? R.deposit_remaining || deposit || "" : stage === "installment" ? "" : balance || project.quote || "");
   const devPayments = project.payments.filter((p) => p.kind === "development");
@@ -167,7 +165,7 @@ export const ClientDetail = () => {
       const saved = await paymentsApi.create({ ...payment, project_id: project.id, amount });
       setPayment(null);
       await load();
-      showToast(saved.note || (saved.kind === "development" ? `Payment recorded and split ${pct("savings")} / ${pct("mastercard")} / ${pct("expenses")}.` : "Pass-through payment recorded."));
+      showToast(saved.note || (saved.kind === "development" ? "Development payment recorded." : "Pass-through payment recorded."));
     } catch (e) {
       showToast(e.message, "error");
     } finally {
@@ -483,6 +481,33 @@ export const ClientDetail = () => {
                   </li>
                 );
               })}
+              <li className="px-5 py-4 flex flex-wrap items-center gap-3">
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-medium">
+                    Invoices {project.documents.some((d) => d.type === "invoice") ? <Pill tone="accent">{project.documents.filter((d) => d.type === "invoice").length} saved</Pill> : null}
+                  </p>
+                  <p className="text-xs text-faint mt-0.5">
+                    Generate itemized billing invoices pre-filled with this client&apos;s quote and paid balance.
+                  </p>
+                  {project.documents.filter((d) => d.type === "invoice").length ? (
+                    <div className="flex flex-wrap gap-2 mt-2">
+                      {project.documents.filter((d) => d.type === "invoice").map((inv) => (
+                        <button
+                          key={inv.id}
+                          onClick={() => openEditor(inv, inv.id)}
+                          className="text-xs px-2.5 py-1 rounded-md border border-line bg-ink hover:border-accent text-text"
+                        >
+                          {inv.data?.reference || inv.number} · {inv.status}
+                        </button>
+                      ))}
+                    </div>
+                  ) : null}
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {generateButtons("invoice")}
+                  <Button variant="ghost" className="!py-1.5 text-xs" onClick={() => setUpload({ file: null, category: "invoice" })}>Upload</Button>
+                </div>
+              </li>
             </ul>
             <p className="px-5 py-3 text-xs text-faint border-t border-line">
               Each saved, uploaded or linked file becomes the next version (v1, v2…). The contract needs a proposal, and the technical document needs a contract. Anything else can be uploaded as "Other" at any time.
@@ -535,8 +560,7 @@ export const ClientDetail = () => {
                         {money(p.amount)} {p.kind === "production" ? <Pill>pass-through</Pill> : p.stage ? <Pill tone={p.stage === "deposit" ? "sand" : "neutral"}>{p.stage === "full" ? "full payment" : p.stage === "installment" ? "instalment" : p.stage}</Pill> : null}
                       </p>
                       <p className="text-xs text-faint">
-                        {fmtDate(p.date)} · {p.method || "—"}
-                        {p.kind === "development" ? ` · savings ${money(p.allocation.savings)}, mastercard ${money(p.allocation.mastercard)}, expenses ${money(p.allocation.expenses)}` : ""}
+                        {fmtDate(p.date)} · {p.method || "—"}{p.reference ? ` · Ref ${p.reference}` : ""}
                       </p>
                     </div>
                     <button onClick={() => makeReceipt(p)} className="text-xs text-accent">{p.receipt_doc_id ? "Receipt" : "Make receipt"}</button>
@@ -632,7 +656,7 @@ export const ClientDetail = () => {
               value={payment.kind}
               onChange={(e) => setPayment({ ...payment, kind: e.target.value })}
               options={[
-                { value: "development", label: `Development (Methynix revenue, split ${pct("savings")} / ${pct("mastercard")} / ${pct("expenses")})` },
+                { value: "development", label: "Development (Methynix revenue)" },
                 { value: "production", label: "Production costs (pass-through to providers, not revenue)" },
               ]}
             />
@@ -654,11 +678,6 @@ export const ClientDetail = () => {
               <Field label="Reference" value={payment.reference} onChange={(e) => setPayment({ ...payment, reference: e.target.value })} placeholder="Transaction ID" />
             </div>
             <Field label="Note" value={payment.note} onChange={(e) => setPayment({ ...payment, note: e.target.value })} />
-            {payment.kind === "development" && Number(payment.amount) ? (
-              <p className="text-xs text-faint">
-                Split: savings {money(Number(payment.amount) * split.savings)} · mastercard {money(Number(payment.amount) * split.mastercard)} · expenses {money(Number(payment.amount) * split.expenses)}
-              </p>
-            ) : null}
           </div>
         ) : null}
       </Dialog>

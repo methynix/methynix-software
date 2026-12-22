@@ -28,10 +28,12 @@ exports.create = async ({ title, body, image_url }) => {
 };
 
 exports.update = async (id, { title, body, image_url }) => {
+  if (!mongoose.isValidObjectId(id)) return null;
   const doc = await Post.findByIdAndUpdate(id, { title, body, image_url: image_url || null }, { new: true }).lean();
   return doc ? serialize(doc) : null;
 };
 
 exports.remove = async (id) => {
-  await Post.findByIdAndDelete(id);
+  if (!mongoose.isValidObjectId(id)) return null;
+  return Post.findByIdAndDelete(id);
 };

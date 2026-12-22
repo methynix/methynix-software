@@ -1,20 +1,29 @@
-// How every development payment from a client is split. Production costs
-// (hosting, domains, store fees the client pays for) are pass-through money for
-// service providers and never enter these buckets.
-exports.SPLIT = {
-  savings: 0.5, // future dreams
-  mastercard: 0.1, // online bills: Claude, subscriptions, etc.
-  expenses: 0.4, // running costs
-};
+// Financial configuration and accounting taxonomy for Methynix Software.
+// Percentage revenue split buckets (50/10/40) were removed in v2.0 in favour
+// of real expense accounting (OpEx vs. CapEx) for P&L, Financial Position,
+// and Tax readiness.
 
-// Share of the agreed development price the client pays before work starts.
+// Default share of the agreed development price the client pays before work starts.
 exports.DEPOSIT_RATE = 0.4;
 
-// `split` are fractions that add up to 1; defaults to the built-in ratios.
-exports.allocate = (amount, split = exports.SPLIT) => {
-  const n = Number(amount) || 0;
-  const savings = Math.round(n * split.savings);
-  const mastercard = Math.round(n * split.mastercard);
-  // Expenses takes the remainder so the three always add up to the payment.
-  return { savings, mastercard, expenses: n - savings - mastercard };
-};
+// Official accounting expense categories.
+exports.EXPENSE_CATEGORIES = [
+  { key: "infrastructure", label: "Infrastructure & Servers", defaultType: "operating", taxDeductible: true },
+  { key: "domain", label: "Domains & DNS", defaultType: "operating", taxDeductible: true },
+  { key: "hosting", label: "Cloud Hosting & Databases", defaultType: "operating", taxDeductible: true },
+  { key: "company_assets", label: "Company Assets & Equipment", defaultType: "capital", taxDeductible: true },
+  { key: "maintenance", label: "Maintenance & Repairs", defaultType: "operating", taxDeductible: true },
+  { key: "software_subscriptions", label: "Software, APIs & Subscriptions", defaultType: "operating", taxDeductible: true },
+  { key: "marketing", label: "Marketing & Advertising", defaultType: "operating", taxDeductible: true },
+  { key: "salaries_contractors", label: "Salaries & Contractors", defaultType: "operating", taxDeductible: true },
+  { key: "office_utilities", label: "Office, Internet & Utilities", defaultType: "operating", taxDeductible: true },
+  { key: "taxes_licenses", label: "Taxes, Licenses & Legal", defaultType: "operating", taxDeductible: true },
+  { key: "transport_logistics", label: "Transport & Logistics", defaultType: "operating", taxDeductible: true },
+  { key: "other", label: "Other Expenses", defaultType: "operating", taxDeductible: true },
+];
+
+exports.EXPENSE_CATEGORY_KEYS = exports.EXPENSE_CATEGORIES.map((c) => c.key);
+exports.EXPENSE_TYPES = ["operating", "capital"];
+
+exports.getCategoryMeta = (key) =>
+  exports.EXPENSE_CATEGORIES.find((c) => c.key === key) || exports.EXPENSE_CATEGORIES[exports.EXPENSE_CATEGORIES.length - 1];

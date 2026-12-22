@@ -55,12 +55,26 @@ exports.create = catchAsync(async (req, res, next) => {
 });
 
 exports.update = catchAsync(async (req, res, next) => {
+  if (req.body.amount !== undefined) {
+    const amount = Number(req.body.amount);
+    if (!Number.isFinite(amount) || amount <= 0) {
+      return next(new AppError("Enter a valid positive amount.", 400));
+    }
+    req.body.amount = amount;
+  }
   const data = await Payment.update(req.params.id, req.body);
   if (!data) return next(new AppError("Payment not found.", 404));
+
+  if (data.project_id && data.kind === "development") {
+    const fresh = await ClientProject.findById(data.project_id);
+    if (fresh) await settleStage(fresh);
+  }
+
   res.status(200).json({ status: "success", data });
 });
 
-exports.remove = catchAsync(async (req, res) => {
-  await Payment.remove(req.params.id);
+exports.remove = catchAsync(async (req, res, next) => {
+  const removed = await Payment.remove(req.params.id);
+  if (!removed) return next(new AppError("Payment not found.", 404));
   res.status(200).json({ status: "success" });
 });

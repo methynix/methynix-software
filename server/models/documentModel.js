@@ -1,13 +1,11 @@
 const mongoose = require("mongoose");
 const Counter = require("./counterModel");
 
-// "invoice" stays valid so older saved invoices still load; the dashboard no
-// longer creates new ones.
 const DOC_TYPES = ["invoice", "receipt", "contract", "proposal", "technical"];
 
 // How each document type's reference number is formatted.
 const NUMBER_CONFIG = {
-  invoice: { prefix: "MTX-", pad: 4 },
+  invoice: { prefix: "MTX-INV-", pad: 4 },
   receipt: { prefix: "MTX-R", pad: 4 },
   contract: { prefix: "MTX-C", pad: 4 },
   proposal: { prefix: "MTX-P", pad: 4 },
@@ -36,6 +34,8 @@ const documentSchema = new mongoose.Schema({
     enum: ["draft", "sent", "accepted", "paid", "signed", "void"],
     default: "draft",
   },
+  r2_key: { type: String, default: null },
+  r2_archived_at: { type: Date, default: null },
   created_at: { type: Date, default: Date.now },
   updated_at: { type: Date, default: Date.now },
 });
@@ -63,6 +63,8 @@ const serialize = (d) => ({
   data: d.data || {},
   total: d.total || 0,
   status: d.status,
+  r2_key: d.r2_key || null,
+  r2_archived_at: d.r2_archived_at || null,
   created_at: d.created_at,
   updated_at: d.updated_at,
 });
@@ -105,7 +107,7 @@ exports.create = async ({ type, title, project_id, client, data, total, status }
   return serialize(doc);
 };
 
-exports.update = async (id, { title, client, data, total, status }) => {
+exports.update = async (id, { title, client, data, total, status, r2_key, r2_archived_at }) => {
   if (!mongoose.isValidObjectId(id)) return null;
   const patch = { updated_at: new Date() };
   if (title !== undefined) patch.title = title;
@@ -113,11 +115,14 @@ exports.update = async (id, { title, client, data, total, status }) => {
   if (data !== undefined) patch.data = data;
   if (total !== undefined) patch.total = total;
   if (status !== undefined) patch.status = status;
+  if (r2_key !== undefined) patch.r2_key = r2_key;
+  if (r2_archived_at !== undefined) patch.r2_archived_at = r2_archived_at;
 
   const doc = await DocumentModel.findByIdAndUpdate(id, patch, { new: true }).lean();
   return doc ? serialize(doc) : null;
 };
 
 exports.remove = async (id) => {
-  await DocumentModel.findByIdAndDelete(id);
+  if (!mongoose.isValidObjectId(id)) return null;
+  return DocumentModel.findByIdAndDelete(id);
 };

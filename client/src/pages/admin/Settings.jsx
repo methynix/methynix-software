@@ -1,27 +1,21 @@
 import { useEffect, useState } from "react";
 import { settingsApi } from "../../api/adminApi";
 import { useUI } from "../../context/UIContext";
-import { PageHeader, Card, Button, Field, money, fmtDate } from "./ui";
-
-const SHARES = [
-  { key: "savings", label: "Savings", hint: "Set aside for future plans" },
-  { key: "mastercard", label: "Mastercard", hint: "Online bills and subscriptions" },
-  { key: "expenses", label: "Expenses", hint: "Running costs" },
-];
+import { PageHeader, Card, Button, Dialog, Field, money, fmtDate } from "./ui";
 
 const num = (v) => Number(String(v ?? "").replace(/[,\s]/g, "")) || 0;
 
 export const Settings = () => {
   const { showToast } = useUI();
   const [saved, setSaved] = useState(null);
-  const [split, setSplit] = useState(null);
   const [deposit, setDeposit] = useState("");
   const [bank, setBank] = useState("");
   const [busy, setBusy] = useState("");
+  const [resetOpen, setResetOpen] = useState(false);
+  const [resetNote, setResetNote] = useState("");
 
   const apply = (s) => {
     setSaved(s);
-    setSplit({ savings: String(s.split_percent.savings), mastercard: String(s.split_percent.mastercard), expenses: String(s.split_percent.expenses) });
     setDeposit(String(s.deposit_percent));
     setBank(String(s.bank_balance || 0));
   };
@@ -30,16 +24,27 @@ export const Settings = () => {
     settingsApi.getFinance().then(apply).catch((e) => showToast(e.message, "error"));
   }, [showToast]);
 
-  if (!saved || !split) return <p className="text-sm text-dim">Loading…</p>;
+  if (!saved) return <p className="text-sm text-dim">Loading…</p>;
 
-  const total = SHARES.reduce((s, x) => s + num(split[x.key]), 0);
-  const ok = Math.abs(total - 100) < 0.001;
-
-  const run = (name, body, message) => async () => {
+  const run = (name, fn, message) => async () => {
     setBusy(name);
     try {
-      apply(await settingsApi.setFinance(body));
+      apply(await fn());
       showToast(message);
+    } catch (e) {
+      showToast(e.message, "error");
+    } finally {
+      setBusy("");
+    }
+  };
+
+  const confirmReset = async () => {
+    setBusy("reset");
+    try {
+      apply(await settingsApi.resetFinance(resetNote));
+      setResetOpen(false);
+      setResetNote("");
+      showToast("Financial counters reset to zero starting today. Bank balance and client records were preserved.");
     } catch (e) {
       showToast(e.message, "error");
     } finally {
@@ -49,41 +54,9 @@ export const Settings = () => {
 
   return (
     <>
-      <PageHeader title="Settings" subtitle="How money is split, and the balance you are keeping aside." />
+      <PageHeader title="Settings" subtitle="Deposit policy, bank balance set aside, and financial counter resets." />
 
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
-        <Card title="Where each payment goes">
-          <p className="text-sm text-dim mb-4">
-            Every development payment is divided with these shares. Changes apply to payments recorded <strong className="text-text">from now on</strong>; payments already recorded keep the split they were saved with.
-          </p>
-          <div className="grid grid-cols-3 gap-3">
-            {SHARES.map((x) => (
-              <Field key={x.key} label={`${x.label} %`} inputMode="decimal" value={split[x.key]} onChange={(e) => setSplit({ ...split, [x.key]: e.target.value })} hint={x.hint} />
-            ))}
-          </div>
-          <div className="flex h-2 rounded-full overflow-hidden bg-raised mt-4" aria-hidden="true">
-            {SHARES.map((x, i) => (
-              <div key={x.key} className={["bg-accent", "bg-sand", "bg-faint"][i]} style={{ width: `${Math.min(num(split[x.key]), 100)}%` }} />
-            ))}
-          </div>
-          <p className={`text-xs mt-2 ${ok ? "text-dim" : "text-red-300"}`}>
-            Total {Math.round(total * 100) / 100}% {ok ? "✓" : "· must add up to 100%"}
-          </p>
-          {num(split.savings) >= 0 && ok ? (
-            <p className="text-xs text-faint mt-3">
-              Example: a {money(1000000)} payment becomes {money(1000000 * num(split.savings) / 100)} savings · {money(1000000 * num(split.mastercard) / 100)} Mastercard · {money(1000000 * num(split.expenses) / 100)} expenses.
-            </p>
-          ) : null}
-          <div className="mt-5">
-            <Button
-              disabled={!ok || busy === "split"}
-              onClick={run("split", { split_percent: { savings: num(split.savings), mastercard: num(split.mastercard), expenses: num(split.expenses) } }, "Split saved. It applies to new payments.")}
-            >
-              {busy === "split" ? "Saving…" : "Save split"}
-            </Button>
-          </div>
-        </Card>
-
         <div className="space-y-4">
           <Card title="Upfront deposit">
             <p className="text-sm text-dim mb-4">
@@ -93,7 +66,7 @@ export const Settings = () => {
               <Field label="Deposit %" inputMode="decimal" value={deposit} onChange={(e) => setDeposit(e.target.value)} />
             </div>
             <div className="mt-4">
-              <Button disabled={busy === "deposit"} onClick={run("deposit", { deposit_percent: num(deposit) }, "Deposit saved for new projects.")}>
+              <Button disabled={busy === "deposit"} onClick={run("deposit", () => settingsApi.setFinance({ deposit_percent: num(deposit) }), "Deposit saved for new projects.")}>
                 {busy === "deposit" ? "Saving…" : "Save deposit"}
               </Button>
             </div>
@@ -101,20 +74,96 @@ export const Settings = () => {
 
           <Card title="Bank balance set aside">
             <p className="text-sm text-dim mb-4">
-              The net amount sitting in the bank that is not for spending, kept for your plans(CRDB). It is entered by hand and shown on the Overview.
+              The net amount sitting in the bank that is set aside for future plans (CRDB). Entered manually and <strong className="text-text">never touched</strong> when resetting financial counters.
               {saved.bank_balance_updated_at ? ` Last updated ${fmtDate(saved.bank_balance_updated_at)}.` : ""}
             </p>
             <div className="max-w-xs">
               <Field label="Amount (TZS)" inputMode="numeric" value={bank} onChange={(e) => setBank(e.target.value)} hint={num(bank) ? money(num(bank)) : ""} />
             </div>
             <div className="mt-4">
-              <Button disabled={busy === "bank"} onClick={run("bank", { bank_balance: num(bank) }, "Bank balance updated.")}>
+              <Button disabled={busy === "bank"} onClick={run("bank", () => settingsApi.setFinance({ bank_balance: num(bank) }), "Bank balance updated.")}>
                 {busy === "bank" ? "Saving…" : "Update balance"}
               </Button>
             </div>
           </Card>
         </div>
+
+        <Card title="Start afresh — Reset dashboard money counters">
+          <p className="text-sm text-dim mb-3">
+            Reset displayed <strong className="text-text">Total Revenue, Total Expenses, Net Profit, and Pass-Through</strong> numbers to <strong className="text-text">TZS 0</strong> so money in and out starts counting fresh from today.
+          </p>
+          <ul className="text-xs text-dim space-y-1.5 mb-4 list-disc pl-4">
+            <li><strong className="text-text">Bank balance is NOT reset</strong> (you manage it manually).</li>
+            <li><strong className="text-text">Client details, balances, payments, and expenses are NEVER deleted</strong> — full accounting history remains intact for Reports and tax preparation.</li>
+          </ul>
+
+          {saved.finance_reset_at ? (
+            <div className="p-3 rounded-lg border border-sand/30 bg-sand/10 text-xs text-sand mb-4">
+              Active reset baseline: counting dashboard money from <strong>{new Date(saved.finance_reset_at).toLocaleString()}</strong>.
+            </div>
+          ) : (
+            <p className="text-xs text-faint mb-4">Currently showing all-time running totals (no active reset baseline).</p>
+          )}
+
+          <div className="flex flex-wrap gap-2">
+            <Button variant="danger" onClick={() => setResetOpen(true)}>
+              Reset financial counters to zero
+            </Button>
+            {saved.finance_reset_at ? (
+              <Button
+                variant="ghost"
+                disabled={busy === "clear"}
+                onClick={run("clear", () => settingsApi.clearFinanceReset(), "Restored all-time dashboard financial totals.")}
+              >
+                {busy === "clear" ? "Restoring…" : "Restore all-time view"}
+              </Button>
+            ) : null}
+          </div>
+
+          {saved.finance_reset_history?.length ? (
+            <div className="mt-5 pt-4 border-t border-line">
+              <p className="text-xs font-medium text-dim mb-2">Previous resets</p>
+              <ul className="space-y-1.5 text-xs text-faint max-h-40 overflow-y-auto">
+                {[...saved.finance_reset_history].reverse().map((h, i) => (
+                  <li key={i} className="flex justify-between gap-2">
+                    <span className="truncate">{h.note || "Manual reset"}</span>
+                    <span className="shrink-0">{new Date(h.at).toLocaleDateString("en-GB")}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+        </Card>
       </div>
+
+      <Dialog
+        open={resetOpen}
+        onClose={() => setResetOpen(false)}
+        title="Are you sure you want to reset money counters?"
+        footer={
+          <>
+            <Button variant="subtle" onClick={() => setResetOpen(false)} disabled={busy === "reset"}>Cancel</Button>
+            <Button variant="danger" onClick={confirmReset} disabled={busy === "reset"}>
+              {busy === "reset" ? "Resetting…" : "Yes, reset counters to zero"}
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-3 text-sm text-dim">
+          <p>
+            This will immediately set your dashboard&apos;s <strong className="text-text">Total Revenue, Total Expenses, Net Profit, and Pass-Through</strong> counters to <strong className="text-text">TZS 0</strong> and start counting fresh from right now.
+          </p>
+          <p className="text-xs">
+            Your <strong className="text-text">Bank Balance</strong> will remain unchanged, and all <strong className="text-text">client records, payments, and expense entries</strong> will remain safely stored in the database for Reports.
+          </p>
+          <Field
+            label="Reason / note (optional)"
+            value={resetNote}
+            onChange={(e) => setResetNote(e.target.value)}
+            placeholder="e.g. Starting fresh for Q1 / new fiscal period"
+          />
+        </div>
+      </Dialog>
     </>
   );
 };

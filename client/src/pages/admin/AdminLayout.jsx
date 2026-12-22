@@ -18,6 +18,7 @@ const NAV = [
   { to: "/admin/dashboard/clients", label: "Clients", icon: icon("M16 20v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2M9 10a4 4 0 100-8 4 4 0 000 8M22 20v-2a4 4 0 00-3-3.9M16 2.1a4 4 0 010 7.8") },
   { to: "/admin/dashboard/reminders", label: "Reminders", icon: icon("M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9") },
   { to: "/admin/dashboard/finance", label: "Finance", icon: icon("M12 2v20M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6") },
+  { to: "/admin/dashboard/reports", label: "Reports", icon: icon("M9 17v-6M13 17V7M17 17v-3M4 20h16a1 1 0 001-1V5a1 1 0 00-1-1H4a1 1 0 00-1 1v14a1 1 0 001 1z") },
   { to: "/admin/dashboard/projects", label: "Projects", icon: icon("M3 7l9-4 9 4-9 4-9-4zM3 12l9 4 9-4M3 17l9 4 9-4") },
   { to: "/admin/dashboard/infrastructure", label: "Infrastructure", icon: icon("M4 4h16v6H4zM4 14h16v6H4zM8 7h.01M8 17h.01") },
   { to: "/admin/dashboard/documents", label: "Documents", icon: icon("M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8zM14 2v6h6M8 13h8M8 17h5") },
@@ -25,6 +26,7 @@ const NAV = [
   { to: "/admin/dashboard/gallery", label: "Gallery", icon: icon("M3 5a2 2 0 012-2h14a2 2 0 012 2v14a2 2 0 01-2 2H5a2 2 0 01-2-2zM8.5 10a1.5 1.5 0 100-3 1.5 1.5 0 000 3M21 15l-5-5L5 21") },
   { to: "/admin/dashboard/gym", label: "Gym", icon: icon("M6.5 6.5v11M17.5 6.5v11M3 9.5v5M21 9.5v5M6.5 12h11") },
   { to: "/admin/dashboard/notes", label: "Notes", icon: icon("M12 20h9M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z") },
+  { to: "/admin/dashboard/audit-logs", label: "Audit Logs", icon: icon("M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10zM9 12l2 2 4-4") },
   { to: "/admin/dashboard/settings", label: "Settings", icon: icon("M12 15a3 3 0 100-6 3 3 0 000 6M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z") },
   { to: "/admin/dashboard/website", label: "Website", icon: icon("M12 22a10 10 0 100-20 10 10 0 000 20M2 12h20M12 2a15 15 0 010 20M12 2a15 15 0 000 20") },
 ];
@@ -235,10 +237,12 @@ export const AdminLayout = () => {
   return (
     <div className="min-h-screen bg-ink lg:flex">
       {/* Desktop sidebar */}
-      <aside className="hidden lg:flex lg:flex-col w-60 shrink-0 h-screen sticky top-0 border-r border-line bg-surface/60 p-4 gap-6">
-        {brand}
-        <NavItems />
-        {footer}
+      <aside className="hidden lg:flex lg:flex-col w-60 shrink-0 h-screen sticky top-0 border-r border-line bg-surface/60 p-4 gap-4 overflow-hidden">
+        <div className="shrink-0">{brand}</div>
+        <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar pr-0.5">
+          <NavItems />
+        </div>
+        <div className="shrink-0">{footer}</div>
       </aside>
 
       {/* Mobile top bar */}
@@ -252,10 +256,12 @@ export const AdminLayout = () => {
       {menuOpen ? (
         <div className="lg:hidden fixed inset-0 z-50">
           <div className="absolute inset-0 bg-black/60" onClick={() => setMenuOpen(false)} />
-          <aside className="absolute left-0 top-0 bottom-0 w-64 bg-surface border-r border-line p-4 flex flex-col gap-6">
-            {brand}
-            <NavItems onNavigate={() => setMenuOpen(false)} />
-            {footer}
+          <aside className="absolute left-0 top-0 bottom-0 w-64 bg-surface border-r border-line p-4 flex flex-col gap-4 overflow-hidden">
+            <div className="shrink-0">{brand}</div>
+            <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar">
+              <NavItems onNavigate={() => setMenuOpen(false)} />
+            </div>
+            <div className="shrink-0">{footer}</div>
           </aside>
         </div>
       ) : null}

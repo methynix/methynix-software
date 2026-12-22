@@ -25,13 +25,10 @@ exports.unsubscribe = catchAsync(async (req, res, next) => {
 
 // ----------------------------------------------------------------- admin
 
-// Earlier contact-form messages are folded in the first time the list is
-// opened, so nobody who already wrote to us is missing.
+// Return all recorded subscribers and contact enquiries.
+// New contact form submissions are synced directly in contactController.submit,
+// so deleted entries are never resurrected on page reload.
 exports.list = catchAsync(async (req, res) => {
-  const msgs = await Message.Model.find().sort({ created_at: 1 }).lean();
-  for (const m of msgs) {
-    await Person.addContact({ name: m.name, email: m.email, phone: m.phone, need: m.need, message: m.message, at: m.created_at });
-  }
   res.status(200).json({ status: "success", data: await Person.all() });
 });
 

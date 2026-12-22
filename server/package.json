@@ -6,7 +6,9 @@
   "scripts": {
     "start": "node server.js",
     "dev": "node --watch server.js",
-    "seed:admin": "node db/seed-admin.js"
+    "seed:admin": "node db/seed-admin.js",
+    "unban:ip": "node db/unban-ip.js",
+    "test": "node --test tests/*.test.js"
   },
   "license": "ISC",
   "dependencies": {

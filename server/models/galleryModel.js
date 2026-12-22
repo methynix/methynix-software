@@ -47,5 +47,6 @@ exports.update = async (id, input) => {
   return d ? serialize(d) : null;
 };
 exports.remove = async (id) => {
-  await Gallery.findByIdAndDelete(id);
+  if (!mongoose.isValidObjectId(id)) return null;
+  return Gallery.findByIdAndDelete(id);
 };

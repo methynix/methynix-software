@@ -47,7 +47,7 @@ export const AgreementForm = ({ value, onChange }) => {
         <ListEditor items={d.systemModules || []} onChange={(systemModules) => patch({ systemModules })} placeholder="Admin Panel & User Management" />
       </FormSection>
 
-      <FormSection title="2. Scope — special principle (optional)" hint="Becomes clause 2.2. Leave empty to omit it.">
+      <FormSection title="2. Scope — special principle (optional)" hint="Becomes clause 2.2. Leave empty to omit it. Note: Clause 2.3 automatically enforces that adding more than 3 features into the system requires additional payment and timeline extension.">
         <TextField label="Principle" multiline value={d.scopePrinciple} onChange={(v) => patch({ scopePrinciple: v })} placeholder="online examinations … shall link, in real time, to the relevant linked parent account; …" />
       </FormSection>
 

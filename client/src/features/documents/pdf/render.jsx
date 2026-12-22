@@ -2,16 +2,17 @@ import { pdf } from "@react-pdf/renderer";
 import { getBrand } from "../brands";
 import { BRAND_LOGOS, DEFAULT_SIGNATURE } from "./assets";
 import { ReceiptPDF } from "./ReceiptPDF";
+import { InvoicePDF } from "./InvoicePDF";
 import { ContractPDF } from "./ContractPDF";
 import { AgreementPDF } from "./AgreementPDF";
 import { ProposalPDF } from "./ProposalPDF";
 import { TechnicalPDF } from "./TechnicalPDF";
 
-// Invoices are no longer generated. Contracts saved before the agreement
-// template have a stage table and use the older Master Service Agreement layout.
+// Contracts saved before the agreement template have a stage table and use the
+// older Master Service Agreement layout.
 const pickComponent = (doc) => {
   if (doc.type === "contract") return doc.data?.template === "agreement-v1" ? AgreementPDF : ContractPDF;
-  return { receipt: ReceiptPDF, proposal: ProposalPDF, technical: TechnicalPDF }[doc.type];
+  return { receipt: ReceiptPDF, invoice: InvoicePDF, proposal: ProposalPDF, technical: TechnicalPDF }[doc.type];
 };
 
 const logoCache = {};

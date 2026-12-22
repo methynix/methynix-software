@@ -90,5 +90,6 @@ exports.unsubscribe = async (token) => {
 };
 
 exports.remove = async (id) => {
-  await Person.findByIdAndDelete(id);
+  if (!mongoose.isValidObjectId(id)) return null;
+  return Person.findByIdAndDelete(id);
 };

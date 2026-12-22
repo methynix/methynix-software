@@ -4,6 +4,7 @@ import { getBrand } from "./brands";
 import { defaultWorking } from "./defaults";
 import { formatTZS, formatDate } from "./format";
 import { downloadPdf } from "./pdf/render";
+import { downloadDocx } from "./docx/exportDocx";
 import { DocumentEditor, BrandSwitch } from "./DocumentEditor";
 import { listDocuments, updateDocument, deleteDocument } from "./documentsApi";
 import { SkeletonTable } from "../../components/ui/Skeleton";
@@ -152,7 +153,8 @@ export const DocumentsPanel = ({ showToast }) => {
                   </p>
                 </div>
                 <div className="flex items-center gap-3 text-xs">
-                  <button onClick={() => downloadPdf(doc).catch((e) => showToast(e.message, "error"))} className="text-accent hover:text-accentDeep">Download</button>
+                  <button onClick={() => downloadPdf(doc).catch((e) => showToast(e.message, "error"))} className="text-accent hover:text-accentDeep">PDF</button>
+                  <button onClick={() => downloadDocx(doc)} className="text-sand hover:text-text">Word</button>
                   <button onClick={() => open(doc)} className="text-dim hover:text-text">Edit</button>
                   <select
                     value={doc.status}

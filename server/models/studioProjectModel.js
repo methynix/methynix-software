@@ -52,10 +52,12 @@ module.exports = {
     return doc ? crud.serialize(doc) : null;
   },
   addFile: async (id, file) => {
+    if (!mongoose.isValidObjectId(id)) return null;
     const doc = await StudioProject.findByIdAndUpdate(id, { $push: { files: file }, updated_at: new Date() }, { new: true }).lean();
     return doc ? crud.serialize(doc) : null;
   },
   removeFile: async (id, fileId) => {
+    if (!mongoose.isValidObjectId(id)) return null;
     const doc = await StudioProject.findByIdAndUpdate(id, { $pull: { files: { _id: fileId } }, updated_at: new Date() }, { new: true }).lean();
     return doc ? crud.serialize(doc) : null;
   },

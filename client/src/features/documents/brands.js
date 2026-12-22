@@ -25,7 +25,7 @@ export const BRANDS = {
     partyAlias: "Methynix",
     logo: "https://pub-fcdacb1cbeae45269efc0e8804f4c72b.r2.dev/methynix/methynix.png",
     colors: { primary: "#0e7f8f", accent: "#14b3c6", dark: "#12303a", tint: "#eef6f8" },
-    prefixes: { proposal: "MTX-P", contract: "MTX-C", technical: "MTX-T", receipt: "MTX-R" },
+    prefixes: { proposal: "MTX-P", contract: "MTX-C", technical: "MTX-T", invoice: "MTX-INV-", receipt: "MTX-R" },
   },
   kaspa: {
     key: "kaspa",
@@ -49,7 +49,7 @@ export const BRANDS = {
     partyAlias: "Kaspa",
     logo: "https://pub-fcdacb1cbeae45269efc0e8804f4c72b.r2.dev/methynix/KASPAAA.jpeg",
     colors: { primary: "#A6192E", accent: "#A6192E", dark: "#1a1d22", tint: "#f3f3f3" },
-    prefixes: { proposal: "NTD-", contract: "CTT-", technical: "NTD-", receipt: "KSP-R" },
+    prefixes: { proposal: "NTD-", contract: "CTT-", technical: "NTD-", invoice: "KSP-INV-", receipt: "KSP-R" },
   },
 };
 

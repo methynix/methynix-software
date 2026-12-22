@@ -27,6 +27,8 @@ const Clients = named(() => import("./pages/admin/Clients"), "Clients");
 const ClientDetail = named(() => import("./pages/admin/ClientDetail"), "ClientDetail");
 const Reminders = named(() => import("./pages/admin/Reminders"), "Reminders");
 const Finance = named(() => import("./pages/admin/Finance"), "Finance");
+const Reports = named(() => import("./pages/admin/Reports"), "Reports");
+const AuditLogs = named(() => import("./pages/admin/AuditLogs"), "AuditLogs");
 const Projects = named(() => import("./pages/admin/Projects"), "Projects");
 const Infrastructure = named(() => import("./pages/admin/Infrastructure"), "Infrastructure");
 const Documents = named(() => import("./pages/admin/Documents"), "Documents");
@@ -128,6 +130,8 @@ const Shell = () => {
           <Route path="clients/:id" element={<ClientDetail />} />
           <Route path="reminders" element={<Reminders />} />
           <Route path="finance" element={<Finance />} />
+          <Route path="reports" element={<Reports />} />
+          <Route path="audit-logs" element={<AuditLogs />} />
           <Route path="projects" element={<Projects />} />
           <Route path="infrastructure" element={<Infrastructure />} />
           <Route path="documents" element={<Documents />} />

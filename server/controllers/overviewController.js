@@ -3,9 +3,12 @@ const ClientProject = require("../models/clientProjectModel");
 const StudioProject = require("../models/studioProjectModel");
 const Infrastructure = require("../models/infrastructureModel");
 const Payment = require("../models/paymentModel");
+const Expense = require("../models/expenseModel");
 const Reminder = require("../models/reminderModel");
 const reminders = require("../services/reminderService");
 const Settings = require("../models/settingsModel");
+const audit = require("../services/auditService");
+const { EXPENSE_CATEGORIES } = require("../config/finance");
 const AppError = require("../utils/appError");
 const catchAsync = require("../utils/catchAsync");
 
@@ -14,26 +17,63 @@ const within = (date, days) => date && new Date(date).getTime() - Date.now() <= 
 
 const sumBy = (rows, fn) => rows.reduce((s, r) => s + (fn(r) || 0), 0);
 
+// Filter helper for non-destructive financial reset:
+// Items created BEFORE finance_reset_at are excluded from running dashboard counters,
+// while remaining safely stored in the database for historical reports and client balances.
+const afterReset = (rows, resetAt) => {
+  if (!resetAt) return rows;
+  const cutoff = new Date(resetAt).getTime();
+  return rows.filter((r) => new Date(r.created_at || r.date).getTime() >= cutoff);
+};
+
 // Everything the dashboard home needs in one request.
 exports.overview = catchAsync(async (req, res) => {
-  const [projects, studio, infra, payments, customReminders, fin] = await Promise.all([
+  const [projects, studio, infra, allPayments, allExpenses, customReminders, fin] = await Promise.all([
     ClientProject.all(),
     StudioProject.all(),
     Infrastructure.all(),
     Payment.all(),
+    Expense.all(),
     Reminder.model.find({ status: "pending" }).lean(),
     Settings.getFinance(),
   ]);
 
-  const dev = payments.filter((p) => p.kind === "development");
-  const monthKey = new Date().toISOString().slice(0, 7);
-  const yearKey = monthKey.slice(0, 4);
-  const inPeriod = (key) => dev.filter((p) => new Date(p.date).toISOString().startsWith(key));
-
+  // Client balances ALWAYS use full payment history so client accounts stay accurate.
+  const allDev = allPayments.filter((p) => p.kind === "development");
   const paidByProject = {};
-  dev.forEach((p) => {
+  allDev.forEach((p) => {
     if (p.project_id) paidByProject[p.project_id] = (paidByProject[p.project_id] || 0) + p.amount;
   });
+
+  // Running dashboard money totals respect finance_reset_at (if set).
+  const payments = afterReset(allPayments, fin.finance_reset_at);
+  const expenses = afterReset(allExpenses, fin.finance_reset_at);
+
+  const dev = payments.filter((p) => p.kind === "development");
+  const operatingExpenses = expenses.filter((e) => e.expense_type !== "capital");
+  const capitalExpenses = expenses.filter((e) => e.expense_type === "capital");
+
+  const monthKey = new Date().toISOString().slice(0, 7);
+  const yearKey = monthKey.slice(0, 4);
+  const inPeriod = (rows, key) => rows.filter((r) => new Date(r.date).toISOString().startsWith(key));
+
+  const totalRevenue = sumBy(dev, (p) => p.amount);
+  const totalExpenses = sumBy(expenses, (e) => e.amount);
+  const totalOperatingExpenses = sumBy(operatingExpenses, (e) => e.amount);
+  const totalCapitalExpenses = sumBy(capitalExpenses, (e) => e.amount);
+  const netProfit = totalRevenue - totalExpenses;
+  const operatingProfit = totalRevenue - totalOperatingExpenses;
+
+  const expensesByCategory = EXPENSE_CATEGORIES.map((cat) => {
+    const matching = expenses.filter((e) => e.category === cat.key);
+    return {
+      key: cat.key,
+      label: cat.label,
+      defaultType: cat.defaultType,
+      count: matching.length,
+      total: sumBy(matching, (e) => e.amount),
+    };
+  }).filter((c) => c.total > 0);
 
   // Past work (legacy) is a record only; it never counts towards money owed or pipeline.
   const live = projects.filter((p) => !["lost"].includes(p.status) && !p.legacy);
@@ -47,14 +87,16 @@ exports.overview = catchAsync(async (req, res) => {
   ClientProject.STATUSES.forEach((s) => (pipeline[s] = 0));
   projects.filter((p) => !p.legacy).forEach((p) => (pipeline[p.status] += 1));
 
-  // Monthly revenue for the last 12 months, oldest first.
+  // Monthly revenue & expenses for the last 12 months, oldest first.
   const months = [];
   for (let i = 11; i >= 0; i--) {
     const d = new Date();
     d.setDate(1);
     d.setMonth(d.getMonth() - i);
     const key = d.toISOString().slice(0, 7);
-    months.push({ month: key, revenue: sumBy(inPeriod(key), (p) => p.amount) });
+    const rev = sumBy(inPeriod(dev, key), (p) => p.amount);
+    const exp = sumBy(inPeriod(expenses, key), (e) => e.amount);
+    months.push({ month: key, revenue: rev, expenses: exp, net_profit: rev - exp });
   }
 
   const upcoming = [
@@ -78,18 +120,24 @@ exports.overview = catchAsync(async (req, res) => {
   res.status(200).json({
     status: "success",
     data: {
-      split: fin.split,
       deposit_rate: fin.deposit_rate,
+      deposit_percent: fin.deposit_percent,
       bank_balance: fin.bank_balance,
       bank_balance_updated_at: fin.bank_balance_updated_at,
+      finance_reset_at: fin.finance_reset_at,
       totals: {
-        revenue: sumBy(dev, (p) => p.amount),
-        savings: sumBy(dev, (p) => p.allocation.savings),
-        mastercard: sumBy(dev, (p) => p.allocation.mastercard),
-        expenses: sumBy(dev, (p) => p.allocation.expenses),
+        revenue: totalRevenue,
+        expenses: totalExpenses,
+        operating_expenses: totalOperatingExpenses,
+        capital_expenses: totalCapitalExpenses,
+        operating_profit: operatingProfit,
+        net_profit: netProfit,
+        profit_margin: totalRevenue > 0 ? Math.round((netProfit / totalRevenue) * 1000) / 10 : 0,
         production_passthrough: sumBy(payments.filter((p) => p.kind === "production"), (p) => p.amount),
-        revenue_this_month: sumBy(inPeriod(monthKey), (p) => p.amount),
-        revenue_this_year: sumBy(inPeriod(yearKey), (p) => p.amount),
+        revenue_this_month: sumBy(inPeriod(dev, monthKey), (p) => p.amount),
+        expenses_this_month: sumBy(inPeriod(expenses, monthKey), (e) => e.amount),
+        revenue_this_year: sumBy(inPeriod(dev, yearKey), (p) => p.amount),
+        expenses_this_year: sumBy(inPeriod(expenses, yearKey), (e) => e.amount),
         outstanding,
         pipeline_value: sumBy(
           projects.filter((p) => !p.legacy && !["lost", "completed", ...signedStages].includes(p.status)),
@@ -108,13 +156,22 @@ exports.overview = catchAsync(async (req, res) => {
       pipeline,
       months,
       upcoming,
+      expenses_by_category: expensesByCategory,
       recent_payments: payments.slice(0, 6),
+      recent_expenses: expenses.slice(0, 6),
     },
   });
 });
 
 exports.runReminders = catchAsync(async (req, res) => {
   const result = await reminders.run();
+  await audit.log({
+    req,
+    actor_type: "admin",
+    action: "REMINDERS_RUN_MANUAL",
+    summary: `Manual reminder check completed (${result.sent} sent)`,
+    meta: result,
+  });
   res.status(200).json({ status: "success", ...result });
 });
 
@@ -125,6 +182,13 @@ exports.cronReminders = catchAsync(async (req, res, next) => {
   const provided = req.headers["x-cron-secret"];
 
   if (!secret || !provided || typeof provided !== "string") {
+    await audit.log({
+      req,
+      actor_type: "cron",
+      action: "CRON_REMINDERS_REJECTED",
+      summary: "Rejected unauthorized external cron reminder trigger",
+      status: "fail",
+    });
     return next(new AppError("Not allowed.", 401));
   }
 
@@ -132,9 +196,23 @@ exports.cronReminders = catchAsync(async (req, res, next) => {
   const providedBuf = Buffer.from(provided);
 
   if (secretBuf.length !== providedBuf.length || !crypto.timingSafeEqual(secretBuf, providedBuf)) {
+    await audit.log({
+      req,
+      actor_type: "cron",
+      action: "CRON_REMINDERS_REJECTED",
+      summary: "Rejected external cron reminder trigger with invalid secret",
+      status: "fail",
+    });
     return next(new AppError("Not allowed.", 401));
   }
 
   const result = await reminders.run();
+  await audit.log({
+    req,
+    actor_type: "cron",
+    action: "CRON_REMINDERS_RUN",
+    summary: `External cron triggered reminder check (${result.sent} sent)`,
+    meta: result,
+  });
   res.status(200).json({ status: "success", ...result });
 });

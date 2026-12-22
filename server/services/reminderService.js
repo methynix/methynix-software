@@ -37,16 +37,25 @@ const collect = async (Model, query, dateField, thresholds, describe) => {
   return due;
 };
 
-// Automatically checks for any custom scheduled reminders that have reached their date/time
+// Automatically checks for any custom scheduled reminders that have reached their date/time.
+// Uses an atomic pending -> sending claim lock so concurrent timers / cron / manual triggers
+// can never dispatch duplicate emails for the same reminder.
 const processCustomReminders = async () => {
   let count = 0;
   try {
     const due = await Reminder.model.find({
       status: "pending",
       due_date: { $lte: new Date() },
-    });
+    }).select("_id").lean();
 
-    for (const r of due) {
+    for (const row of due) {
+      const r = await Reminder.model.findOneAndUpdate(
+        { _id: row._id, status: "pending" },
+        { $set: { status: "sending", updated_at: new Date() } },
+        { new: true }
+      );
+      if (!r) continue;
+
       try {
         console.log(`[AUTOMATIC_REMINDER] Due date reached for "${r.title}". Automatically dispatching email to ${r.recipient}...`);
         await sendCustomReminder({
@@ -60,6 +69,7 @@ const processCustomReminders = async () => {
         console.log(`[AUTOMATIC_REMINDER] Successfully delivered email reminder: "${r.title}" to ${r.recipient}`);
       } catch (err) {
         console.error(`[AUTOMATIC_REMINDER] Delivery failed for "${r.title}":`, err.message);
+        await Reminder.model.findByIdAndUpdate(r._id, { status: "pending", updated_at: new Date() });
       }
     }
   } catch (err) {

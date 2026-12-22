@@ -44,10 +44,23 @@ const settleStage = async (project) => {
   return project;
 };
 
+const CATEGORY_FOLDERS = {
+  proposal: "proposals",
+  contract: "contracts",
+  signed_contract: "signed_contracts",
+  technical_doc: "technical_docs",
+  invoice: "invoices",
+  receipt: "receipts",
+  other: "other",
+};
+const projectSubfolder = (storageFolder, category) => `${storageFolder}/${CATEGORY_FOLDERS[category] || "other"}`;
+
 const decodeBase64 = (value = "") => Buffer.from(String(value).replace(/^data:[^;]+;base64,/, ""), "base64");
 
-const uniqueFolder = async (name) => {
-  const base = storage.slugify(name);
+const uniqueFolder = async (name, client = {}) => {
+  const clientName = client?.company || client?.name || "";
+  const projectSlug = storage.slugify(name);
+  const base = clientName ? `clients/${storage.slugify(clientName)}/${projectSlug}` : `clients/${projectSlug}`;
   let folder = base;
   let n = 2;
   while (await ClientProject.folderTaken(folder)) folder = `${base}-${n++}`;
@@ -100,7 +113,7 @@ exports.create = catchAsync(async (req, res, next) => {
     folder = String(req.body.storage_folder).trim().replace(/^\/+|\/+$/g, "");
     if (await ClientProject.folderTaken(folder)) return next(new AppError("That R2 folder already belongs to another project.", 400));
   } else {
-    folder = await uniqueFolder(req.body.name);
+    folder = await uniqueFolder(req.body.name, req.body.client);
   }
   const ref_no = req.body.ref_no || (await Counter.next("project"));
   // Past clients are filed as completed straight away, with no payments and no emails.
@@ -121,7 +134,12 @@ exports.update = catchAsync(async (req, res, next) => {
   const before = await loadProject(req.params.id, next);
   if (!before) return;
   if (req.body.status && req.body.status !== before.status) {
-    const blocked = rules.stageBlocker({ ...before, quote: req.body.quote ?? before.quote }, req.body.status, await readinessOf(before));
+    const candidate = {
+      ...before,
+      quote: req.body.quote !== undefined ? Number(req.body.quote) || 0 : before.quote,
+      deposit_percent: req.body.deposit_percent !== undefined ? Number(req.body.deposit_percent) : before.deposit_percent,
+    };
+    const blocked = rules.stageBlocker(candidate, req.body.status, await readinessOf(candidate));
     if (blocked) return next(new AppError(blocked, 400));
   }
   const project = await ClientProject.update(req.params.id, req.body);
@@ -156,6 +174,7 @@ const DOC_FLOW = {
   proposal: { category: "proposal", projectStatus: "proposal_sent" },
   contract: { category: "contract", projectStatus: "contract_sent" },
   technical: { category: "technical_doc", projectStatus: null },
+  invoice: { category: "invoice", projectStatus: null },
   receipt: { category: "receipt", projectStatus: null },
 };
 
@@ -178,7 +197,13 @@ exports.deliver = catchAsync(async (req, res, next) => {
   const name = filename || `${doc.type}-${doc.number}.pdf`;
 
   if (storage.isConfigured()) {
-    const key = await storage.upload({ folder: project.storage_folder, filename: name, body, contentType: "application/pdf" });
+    const key = await storage.upload({
+      folder: projectSubfolder(project.storage_folder, flow.category),
+      filename: name,
+      body,
+      contentType: "application/pdf",
+    });
+    await DocumentModel.update(doc.id, { r2_key: key, r2_archived_at: new Date() });
     project = await ClientProject.addFile(project.id, {
       key,
       name,
@@ -224,7 +249,12 @@ exports.uploadFile = catchAsync(async (req, res, next) => {
   if (blocked) return next(new AppError(blocked, 400));
   const body = decodeBase64(data);
 
-  const key = await storage.upload({ folder: project.storage_folder, filename, body, contentType: content_type });
+  const key = await storage.upload({
+    folder: projectSubfolder(project.storage_folder, cat),
+    filename,
+    body,
+    contentType: content_type,
+  });
   project = await ClientProject.addFile(project.id, {
     key, name: filename, category: cat, size: body.length, content_type: content_type || "",
     version: nextVersion(project, cat), source: "uploaded",

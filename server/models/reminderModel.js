@@ -18,7 +18,7 @@ const reminderSchema = new mongoose.Schema({
   },
   status: {
     type: String,
-    enum: ["pending", "sent", "cancelled"],
+    enum: ["pending", "sending", "sent", "cancelled"],
     default: "pending",
   },
   sent_at: { type: Date, default: null },

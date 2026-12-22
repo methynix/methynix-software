@@ -22,7 +22,7 @@ const STATUSES = [
 
 const CLOSED = ["completed", "lost"];
 
-const FILE_CATEGORIES = ["proposal", "contract", "signed_contract", "technical_doc", "receipt", "other"];
+const FILE_CATEGORIES = ["proposal", "contract", "signed_contract", "technical_doc", "invoice", "receipt", "other"];
 
 const fileSchema = new mongoose.Schema(
   {
@@ -202,6 +202,7 @@ exports.markCompletionEmailSent = (id) =>
   ClientProject.findByIdAndUpdate(id, { completion_email_sent_at: new Date() });
 
 exports.addFile = async (id, file) => {
+  if (!mongoose.isValidObjectId(id)) return null;
   const doc = await ClientProject.findByIdAndUpdate(
     id,
     { $push: { files: file }, updated_at: new Date() },
@@ -224,5 +225,6 @@ exports.removeFile = async (id, fileId) => {
 };
 
 exports.remove = async (id) => {
-  await ClientProject.findByIdAndDelete(id);
+  if (!mongoose.isValidObjectId(id)) return null;
+  return ClientProject.findByIdAndDelete(id);
 };
