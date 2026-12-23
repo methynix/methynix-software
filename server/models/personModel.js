@@ -36,17 +36,21 @@ const serialize = (d) => ({
 
 const newToken = () => crypto.randomBytes(18).toString("hex");
 
-// Someone asked for updates. Asking again re-subscribes them.
+// Someone asked for updates. Asking again re-subscribes them if previously opted out.
+// Returns `{ ...person, _welcomeNeeded }` so repeated submissions of an already-active
+// email do not flood the victim's inbox with welcome emails.
 exports.addSubscriber = async ({ name, email, source }) => {
   const e = String(email).toLowerCase().trim();
   const existing = await Person.findOne({ email: e });
   if (existing) {
-    existing.unsubscribed = false;
+    const wasUnsubscribed = Boolean(existing.unsubscribed);
+    if (wasUnsubscribed) existing.unsubscribed = false;
     if (!existing.name) existing.name = name;
     await existing.save();
-    return serialize(existing);
+    return { ...serialize(existing), _welcomeNeeded: wasUnsubscribed };
   }
-  return serialize(await Person.create({ name, email: e, category: "updates", source: source || "work", token: newToken() }));
+  const created = await Person.create({ name, email: e, category: "updates", source: source || "work", token: newToken() });
+  return { ...serialize(created), _welcomeNeeded: true };
 };
 
 // Someone wrote through the contact form. They are always upgraded to

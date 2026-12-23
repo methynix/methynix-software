@@ -47,6 +47,7 @@ router.post("/login", loginLimiter, authController.login);
 router.use(auth);
 router.use(adminAuditMiddleware);
 
+router.post("/logout", authController.logout);
 router.post("/change-password", passwordLimiter, authController.changePassword);
 
 const crudRoutes = (path, controller) => {

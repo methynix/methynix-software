@@ -85,7 +85,7 @@ exports.archive = catchAsync(async (req, res, next) => {
   }
 
   const safeFilename = filename || `${doc.type}-${doc.number}.pdf`;
-  const key = await storage.upload({
+  const key = await storage.private.upload({
     folder,
     filename: safeFilename,
     body,

@@ -4,21 +4,28 @@ import { gymApi } from "./gymApi";
 import { Markdown } from "./Markdown";
 import { KINDS, BOOK_STATUS } from "./constants";
 
-// A demo page is only framed when it lives on another origin than this site,
-// so it can run scripts without any access to ours.
-const canEmbed = (url) => {
+// A demo page is only framed when it uses http(s) and lives on another origin
+// than this site, so it can run scripts without any access to our storage/DOM.
+const safeHttpUrl = (url) => {
   try {
-    return new URL(url).origin !== window.location.origin;
+    const u = new URL(url);
+    return u.protocol === "https:" || u.protocol === "http:" ? u : null;
   } catch {
-    return false;
+    return null;
   }
+};
+
+const canEmbed = (url) => {
+  const u = safeHttpUrl(url);
+  return Boolean(u && u.origin !== window.location.origin);
 };
 
 const DemoPanel = ({ demo, title }) => {
   const [running, setRunning] = useState(false);
   const label = demo.label || "Run the demo";
+  const safeDemo = safeHttpUrl(demo.url);
   const embeddable = demo.type === "embed" && canEmbed(demo.url);
-  const href = demo.url;
+  const href = safeDemo ? safeDemo.href : "";
 
   return (
     <section id="demo" className="mt-10 rounded-2xl border border-line bg-surface/70 overflow-hidden scroll-mt-6">
@@ -34,6 +41,7 @@ const DemoPanel = ({ demo, title }) => {
           title={`${title} demo`}
           src={href}
           sandbox="allow-scripts allow-same-origin allow-pointer-lock allow-forms"
+          referrerPolicy="no-referrer"
           className="block w-full h-[70vh] min-h-[420px] bg-ink"
         />
       ) : (
@@ -60,19 +68,27 @@ const DemoPanel = ({ demo, title }) => {
 
 export const GymEntry = () => {
   const { slug } = useParams();
-  const [entry, setEntry] = useState(undefined); // undefined = loading, null = missing
+  const [state, setState] = useState({ slug: null, entry: undefined });
   const top = useRef(null);
 
   useEffect(() => {
-    setEntry(undefined);
+    let active = true;
     gymApi
       .get(slug)
       .then((e) => {
-        setEntry(e);
+        if (!active) return;
+        setState({ slug, entry: e });
         document.title = `${e.title} · Programming Gym`;
       })
-      .catch(() => setEntry(null));
+      .catch(() => {
+        if (active) setState({ slug, entry: null });
+      });
+    return () => {
+      active = false;
+    };
   }, [slug]);
+
+  const entry = state.slug === slug ? state.entry : undefined;
 
   if (entry === undefined) return <p className="max-w-page mx-auto px-5 md:px-8 py-20 font-mono text-sm text-faint">loading…</p>;
   if (entry === null) {

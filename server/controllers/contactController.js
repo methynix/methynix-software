@@ -4,6 +4,14 @@ const { sendContactEmail } = require("../services/mailService");
 const catchAsync = require("../utils/catchAsync");
 
 exports.submit = catchAsync(async (req, res) => {
+  // Silent bot honeypot: real visitors never fill hidden `website` field.
+  if (req.body.website) {
+    return res.status(201).json({
+      status: "success",
+      message: "Thanks. Your message has been received.",
+    });
+  }
+
   const { name, email, phone, need, message } = req.body;
 
   await Message.create({ name, email, phone, need, message });

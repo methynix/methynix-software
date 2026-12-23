@@ -7,11 +7,24 @@ exports.list = catchAsync(async (req, res) => {
   res.status(200).json({ status: "success", data: await Animation.all() });
 });
 
+const isSafeHttpUrl = (v) => {
+  if (!v) return true;
+  try {
+    const u = new URL(String(v).trim());
+    return u.protocol === "https:" || u.protocol === "http:";
+  } catch {
+    return false;
+  }
+};
+
 exports.create = catchAsync(async (req, res, next) => {
   const b = req.body;
   if (!b.title || !String(b.title).trim()) return next(new AppError("Add a title.", 400));
   if (!b.video_url && !b.youtube_url) {
     return next(new AppError("Upload a video or paste a YouTube link.", 400));
+  }
+  if (!isSafeHttpUrl(b.video_url) || !isSafeHttpUrl(b.youtube_url) || !isSafeHttpUrl(b.thumbnail_url)) {
+    return next(new AppError("Links must start with https:// or http://.", 400));
   }
   const data = await Animation.create({ ...b, title: String(b.title).trim() });
   res.status(201).json({ status: "success", data });
@@ -22,6 +35,9 @@ exports.update = catchAsync(async (req, res, next) => {
   if (!b.title || !String(b.title).trim()) return next(new AppError("Add a title.", 400));
   if (!b.video_url && !b.youtube_url) {
     return next(new AppError("Keep a video or a YouTube link.", 400));
+  }
+  if (!isSafeHttpUrl(b.video_url) || !isSafeHttpUrl(b.youtube_url) || !isSafeHttpUrl(b.thumbnail_url)) {
+    return next(new AppError("Links must start with https:// or http://.", 400));
   }
   const data = await Animation.update(req.params.id, { ...b, title: String(b.title).trim() });
   if (!data) return next(new AppError("That animation was not found.", 404));

@@ -28,14 +28,16 @@ const teamHtml = (d) => `
   </div>
 `;
 
+const sanitizeHeader = (value = "") => String(value).replace(/[\r\n]+/g, " ").trim().slice(0, 200);
+
+// Do NOT reflect untrusted user message content back to unverified third-party
+// email addresses (prevents email reflection / phishing relay abuse).
 const clientHtml = (d) => `
   <div style="font-family: Arial, Helvetica, sans-serif; max-width: 560px; margin: 0 auto; color: #1a1d22;">
     <h2 style="font-size: 18px;">Thanks for reaching out</h2>
     <p style="font-size: 14px; line-height: 1.6;">Hi ${escape(d.name)},</p>
-    <p style="font-size: 14px; line-height: 1.6;">We have received your message and will get back to you, usually within a day. Here is a copy of what you sent:</p>
-    <div style="margin: 16px 0; padding: 16px; background: #f4f4f2; border-radius: 8px;">
-      <p style="margin: 0; white-space: pre-wrap; font-size: 14px; line-height: 1.6;">${escape(d.message)}</p>
-    </div>
+    <p style="font-size: 14px; line-height: 1.6;">We have received your enquiry and will get back to you, usually within a day.</p>
+    <p style="font-size: 13px; line-height: 1.6; color: #6b7280;">If you did not submit a request on methynix.com, you can safely ignore this message.</p>
     <p style="font-size: 14px; line-height: 1.6;">— Methynix Software</p>
   </div>
 `;
@@ -107,8 +109,8 @@ exports.sendProjectCompleted = async ({ brand, project }) => {
 
 // One digest email listing everything that needs attention soon.
 exports.sendCustomReminder = async ({ to, title, body, sender }) => {
-  const recipient = to || process.env.REMINDER_EMAIL || "methodhelen@gmail.com";
-  // The sender is info@methynix.com (or configured MAIL_FROM)
+  const recipient = to || process.env.REMINDER_EMAIL || TO;
+  if (!recipient) throw new Error("Set REMINDER_EMAIL or MAIL_TO to send reminders.");
   const fromAddress = FROM.includes("<") ? FROM : `Methynix <${sender || "info@methynix.com"}>`;
 
   const inner = `
@@ -162,8 +164,8 @@ exports.sendContactEmail = async (data) => {
   const { error } = await resend.emails.send({
     from: FROM,
     to: TO,
-    replyTo: data.email,
-    subject: `New enquiry — ${data.name} (${data.need || "general"})`,
+    replyTo: sanitizeHeader(data.email),
+    subject: sanitizeHeader(`New enquiry — ${data.name} (${data.need || "general"})`),
     html: teamHtml(data),
   });
 

@@ -23,11 +23,17 @@ exports.create = catchAsync(async (req, res, next) => {
 
   const dueDateObj = new Date(due_date);
 
+  const defaultRecipient = process.env.REMINDER_EMAIL || process.env.MAIL_TO || "";
+  const resolvedRecipient = recipient ? String(recipient).trim() : defaultRecipient;
+  if (!resolvedRecipient) {
+    return next(new AppError("Provide a recipient email address (or configure REMINDER_EMAIL).", 400));
+  }
+
   const data = await Reminder.create({
     title: String(title).trim(),
     body: String(body).trim(),
     due_date: dueDateObj,
-    recipient: recipient ? String(recipient).trim() : "methodhelen@gmail.com",
+    recipient: resolvedRecipient,
     sender: sender ? String(sender).trim() : "info@methynix.com",
   });
 

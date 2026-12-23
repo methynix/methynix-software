@@ -25,7 +25,8 @@ apiClient.interceptors.response.use(
       return apiClient(cfg);
     }
 
-    if (error.response?.status === 401 && !error.config?.url?.includes("/login")) {
+    const url = error.config?.url || "";
+    if (error.response?.status === 401 && !url.includes("/login") && !url.includes("/change-password")) {
       localStorage.removeItem("methynix_token");
       if (typeof window !== "undefined") {
         window.dispatchEvent(new CustomEvent("methynix:auth-expired"));

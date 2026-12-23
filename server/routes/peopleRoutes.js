@@ -17,11 +17,24 @@ router.post(
   limiter,
   [
     body("name").trim().notEmpty().withMessage("Please tell us your name.").isLength({ max: 80 }),
-    body("email").isEmail().withMessage("Please enter a valid email address."),
+    body("email").trim().isEmail().withMessage("Please enter a valid email address.").isLength({ max: 120 }),
+    body("source").optional({ values: "falsy" }).trim().isLength({ max: 40 }),
   ],
   validate,
   people.subscribe
 );
-router.post("/unsubscribe", limiter, people.unsubscribe);
+
+router.post(
+  "/unsubscribe",
+  limiter,
+  [
+    body("token")
+      .trim()
+      .matches(/^[a-f0-9]{36}$/)
+      .withMessage("This link is not valid."),
+  ],
+  validate,
+  people.unsubscribe
+);
 
 module.exports = router;

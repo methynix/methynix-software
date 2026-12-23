@@ -2,12 +2,22 @@ const jwt = require("jsonwebtoken");
 const bcrypt = require("bcryptjs");
 const Admin = require("../models/adminModel");
 const LoginLockout = require("../models/loginLockoutModel");
+const authMiddleware = require("../middleware/auth");
 const audit = require("../services/auditService");
 const AppError = require("../utils/appError");
 const catchAsync = require("../utils/catchAsync");
 
-// A fixed dummy hash used for constant-time comparison when an email is not found
+// Fixed dummy hash (bcrypt cost 12) used for constant-time comparison when an email is not found.
 const DUMMY_HASH = "$2a$12$e8x5a31qB6K.1FkHsujAiuI6p1iI7t9D7c1F0oT0wO4O6/F0w0mOW";
+const MAX_PASSWORD_BYTES = 72;
+const MIN_NEW_PASSWORD_LENGTH = 12;
+
+const signToken = (admin) =>
+  jwt.sign(
+    { id: admin.id, email: admin.email, tv: admin.token_version ?? 0 },
+    process.env.JWT_SECRET,
+    { algorithm: "HS256", expiresIn: process.env.JWT_EXPIRES_IN || "24h" }
+  );
 
 const formatWait = (until) => {
   const mins = Math.max(1, Math.ceil((new Date(until).getTime() - Date.now()) / 60000));
@@ -23,7 +33,7 @@ exports.login = catchAsync(async (req, res, next) => {
   const ip = LoginLockout.normalizeIp(req);
   const { email, password } = req.body;
 
-  // Check IP ban / active exponential lockout before processing credentials.
+  // Layer 1: Check persistent IP ban / exponential lockout before processing credentials.
   const gate = await LoginLockout.checkIp(ip);
   if (gate.permanently_banned) {
     await audit.log({
@@ -54,13 +64,40 @@ exports.login = catchAsync(async (req, res, next) => {
     return next(new AppError("Enter your email and password.", 400));
   }
 
+  if (Buffer.byteLength(password, "utf8") > MAX_PASSWORD_BYTES) {
+    return next(new AppError("Email or password is incorrect.", 401));
+  }
+
   const normalizedEmail = email.trim().toLowerCase();
   const admin = await Admin.findByEmail(normalizedEmail);
+
+  // Layer 2: Temporary account-level cooldown against distributed multi-IP brute force.
+  if (admin?.account_cooldown_until && new Date(admin.account_cooldown_until).getTime() > Date.now()) {
+    await audit.log({
+      req,
+      actor_type: "public",
+      actor_email: normalizedEmail,
+      action: "AUTH_ACCOUNT_COOLDOWN_BLOCKED",
+      summary: `Blocked login during temporary cross-IP cooldown for ${normalizedEmail} from ${ip}`,
+      status: "warning",
+      meta: { ip, cooldown_until: admin.account_cooldown_until },
+    });
+    return next(
+      new AppError(
+        `Too many failed attempts across multiple sources. Try again in ${formatWait(admin.account_cooldown_until)}.`,
+        423
+      )
+    );
+  }
+
   const hashToCompare = admin ? admin.password_hash : DUMMY_HASH;
   const ok = await bcrypt.compare(password, hashToCompare);
 
   if (!admin || !ok) {
-    const result = await LoginLockout.recordFailure(ip, normalizedEmail);
+    const [result] = await Promise.all([
+      LoginLockout.recordFailure(ip, normalizedEmail),
+      admin ? Admin.recordAccountFailure(admin.id) : Promise.resolve(null),
+    ]);
 
     if (result.event === "PERMANENT_BAN" || result.event === "BANNED") {
       await audit.log({
@@ -105,12 +142,10 @@ exports.login = catchAsync(async (req, res, next) => {
     return next(new AppError("Email or password is incorrect.", 401));
   }
 
-  // Successful login clears any prior failed attempts / lockout history for this IP.
-  await LoginLockout.clearIp(ip);
+  // Successful login clears prior failed attempts / lockout history.
+  await Promise.all([LoginLockout.clearIp(ip), Admin.clearAccountFailures(admin.id)]);
 
-  const token = jwt.sign({ id: admin.id, email: admin.email }, process.env.JWT_SECRET, {
-    expiresIn: "7d",
-  });
+  const token = signToken(admin);
 
   await audit.log({
     req,
@@ -129,6 +164,22 @@ exports.login = catchAsync(async (req, res, next) => {
   });
 });
 
+exports.logout = catchAsync(async (req, res) => {
+  await Admin.bumpTokenVersion(req.admin.id);
+  authMiddleware.invalidateAdminCache(req.admin.id);
+
+  await audit.log({
+    req,
+    actor_type: "admin",
+    actor_email: req.admin.email,
+    action: "AUTH_LOGOUT",
+    summary: `Admin ${req.admin.email} signed out and revoked all active sessions`,
+    status: "success",
+  });
+
+  res.status(200).json({ status: "success", message: "Signed out and all active sessions revoked." });
+});
+
 exports.changePassword = catchAsync(async (req, res, next) => {
   const { currentPassword, newPassword, confirmPassword } = req.body;
 
@@ -140,8 +191,12 @@ exports.changePassword = catchAsync(async (req, res, next) => {
     return next(new AppError("New passwords do not match.", 400));
   }
 
-  if (typeof newPassword !== "string" || newPassword.length < 8) {
-    return next(new AppError("New password must be at least 8 characters long.", 400));
+  if (typeof newPassword !== "string" || newPassword.length < MIN_NEW_PASSWORD_LENGTH) {
+    return next(new AppError(`New password must be at least ${MIN_NEW_PASSWORD_LENGTH} characters long.`, 400));
+  }
+
+  if (Buffer.byteLength(newPassword, "utf8") > MAX_PASSWORD_BYTES) {
+    return next(new AppError("New password must be 72 bytes or fewer.", 400));
   }
 
   const admin = await Admin.findById(req.admin.id);
@@ -167,25 +222,24 @@ exports.changePassword = catchAsync(async (req, res, next) => {
   }
 
   const newHash = await bcrypt.hash(newPassword, 12);
-  await Admin.updatePassword(admin.id, newHash);
+  // Increments token_version so every previously issued JWT is immediately invalidated.
+  const updated = await Admin.updatePassword(admin.id, newHash);
+  authMiddleware.invalidateAdminCache(admin.id);
 
-  // Issue a fresh token
-  const token = jwt.sign({ id: admin.id, email: admin.email }, process.env.JWT_SECRET, {
-    expiresIn: "7d",
-  });
+  const token = signToken(updated);
 
   await audit.log({
     req,
     actor_type: "admin",
     actor_email: admin.email,
     action: "AUTH_PASSWORD_CHANGED",
-    summary: `Admin ${admin.email} changed their password`,
+    summary: `Admin ${admin.email} changed password and revoked all previous sessions`,
     status: "warning",
   });
 
   res.status(200).json({
     status: "success",
-    message: "Password changed successfully.",
+    message: "Password changed successfully. All other sessions have been signed out.",
     token,
   });
 });

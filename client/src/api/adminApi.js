@@ -16,6 +16,7 @@ const crud = (path) => ({
 
 export const authApi = {
   changePassword: (body) => apiClient.post("/admin/change-password", body).then((r) => r.data),
+  logout: () => apiClient.post("/admin/logout").then((r) => r.data),
 };
 
 export const overviewApi = {

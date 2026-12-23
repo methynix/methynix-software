@@ -197,7 +197,7 @@ exports.deliver = catchAsync(async (req, res, next) => {
   const name = filename || `${doc.type}-${doc.number}.pdf`;
 
   if (storage.isConfigured()) {
-    const key = await storage.upload({
+    const key = await storage.private.upload({
       folder: projectSubfolder(project.storage_folder, flow.category),
       filename: name,
       body,
@@ -249,7 +249,7 @@ exports.uploadFile = catchAsync(async (req, res, next) => {
   if (blocked) return next(new AppError(blocked, 400));
   const body = decodeBase64(data);
 
-  const key = await storage.upload({
+  const key = await storage.private.upload({
     folder: projectSubfolder(project.storage_folder, cat),
     filename,
     body,
@@ -294,9 +294,14 @@ exports.r2Files = catchAsync(async (req, res, next) => {
   const project = await loadProject(req.params.id, next);
   if (!project) return;
   if (!storage.isConfigured()) return next(new AppError("Cloudflare R2 is not configured yet.", 400));
-  const prefix = String(req.query.prefix || `${project.storage_folder}/`).replace(/^\/+/, "");
+  let prefix;
+  try {
+    prefix = storage.sanitizePath(req.query.prefix || project.storage_folder);
+  } catch {
+    return next(new AppError("Invalid storage folder prefix.", 400));
+  }
   const linked = new Set(project.files.map((f) => f.key));
-  const objects = (await storage.list(prefix)).filter((o) => !linked.has(o.key));
+  const objects = (await storage.private.list(prefix)).filter((o) => !linked.has(o.key));
   res.status(200).json({ status: "success", data: objects, prefix });
 });
 
@@ -309,7 +314,12 @@ exports.linkFiles = catchAsync(async (req, res, next) => {
   if (!items.length) return next(new AppError("Choose at least one file to link.", 400));
 
   for (const item of items) {
-    const key = String(item.key || "").replace(/^\/+/, "");
+    let key;
+    try {
+      key = storage.sanitizePath(item.key || "");
+    } catch {
+      return next(new AppError("Invalid file key.", 400));
+    }
     if (!key || project.files.some((f) => f.key === key)) continue;
     const meta = await storage.head(key);
     if (!meta) return next(new AppError(`${key} was not found in R2.`, 404));

@@ -13,10 +13,10 @@ module.exports = (err, req, res, next) => {
     isOperational = true;
   }
 
-  // Handle Mongoose CastError (e.g. invalid ObjectId)
+  // Handle Mongoose CastError (e.g. invalid ObjectId) without leaking schema field names.
   if (err.name === "CastError") {
     statusCode = 400;
-    message = `Invalid format for field '${err.path}': ${err.value}`;
+    message = "Invalid identifier format.";
     isOperational = true;
   }
 

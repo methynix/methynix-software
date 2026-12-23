@@ -111,11 +111,14 @@ Set `JWT_SECRET` to a long random string (any 40+ random characters). Keep `.env
 
 ```
 # Cloudflare R2 (dash → R2 → Manage R2 API tokens → create token with Object Read & Write)
-R2_ACCOUNT_ID=8a20c60cecb23a2db89a3eb1a3c5482e
+R2_ACCOUNT_ID=<your-cloudflare-account-id>
 R2_ACCESS_KEY_ID=
 R2_SECRET_ACCESS_KEY=
+# Public bucket (website images, animations, public Gym demos ONLY)
 R2_BUCKET=methynix-headquarter
-# Private bucket for the personal Gallery (no public URL)
+R2_PUBLIC_URL=https://<your-public-r2-domain>
+# Strictly PRIVATE bucket (NO public URL — client contracts, invoices, reports, studio files & personal Gallery)
+R2_PRIVATE_BUCKET=company-data
 R2_GALLERY_BUCKET=company-data
 
 # Where deadline/renewal reminders go (defaults to MAIL_TO)

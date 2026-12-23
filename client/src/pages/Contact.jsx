@@ -13,7 +13,7 @@ const NEEDS = [
   "Not sure yet",
 ];
 
-const emptyForm = { name: "", email: "", phone: "", need: NEEDS[0], message: "" };
+const emptyForm = { name: "", email: "", phone: "", need: NEEDS[0], message: "", website: "" };
 
 export const Contact = () => {
   const { showToast } = useUI();
@@ -104,6 +104,11 @@ export const Contact = () => {
           </div>
         ) : (
           <form onSubmit={submit} className="rounded-2xl border border-line bg-surface p-6 md:p-8 space-y-5">
+            {/* Hidden honeypot field: real humans never see or fill it; bots do. */}
+            <div className="hidden" aria-hidden="true">
+              <label htmlFor="contact-website">Website</label>
+              <input id="contact-website" type="text" tabIndex={-1} autoComplete="off" value={form.website} onChange={set("website")} />
+            </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
               <Input label="Your name" placeholder="Method Methynix" value={form.name} onChange={set("name")} error={errors.name} />
               <Input label="Email" type="email" placeholder="you@domain.com" value={form.email} onChange={set("email")} error={errors.email} />

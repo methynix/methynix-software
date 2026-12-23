@@ -25,7 +25,7 @@ exports.upload = catchAsync(async (req, res, next) => {
   if (body.length > MAX_BYTES) return next(new AppError("Files must be under 20 MB.", 400));
 
   const folder = `studio/${storage.slugify(project.name)}-${project.id.slice(-6)}`;
-  const key = await storage.upload({ folder, filename, body, contentType: content_type });
+  const key = await storage.private.upload({ folder, filename, body, contentType: content_type });
   const data2 = await StudioProject.addFile(project.id, { key, name: filename, kind, size: body.length, content_type: content_type || "" });
   res.status(201).json({ status: "success", data: data2 });
 });

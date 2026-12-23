@@ -35,8 +35,9 @@ app.use(
 
 // The admin API receives PDFs, uploads and documents with embedded diagrams
 // as base64, so it gets a much larger body limit than the public routes.
+// Public routes only receive small JSON forms and are capped tightly at 64kb.
 app.use("/api/v1/admin", express.json({ limit: "30mb" }));
-app.use(express.json({ limit: "3mb" }));
+app.use(express.json({ limit: "64kb" }));
 
 // Registered before the rate limiters: Coolify polls this every few seconds,
 // and counting those polls made the check start failing after about 5 minutes.

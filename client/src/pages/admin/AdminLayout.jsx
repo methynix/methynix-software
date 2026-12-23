@@ -81,8 +81,8 @@ const ChangePasswordModal = ({ open, onClose }) => {
     if (!form.newPassword) {
       return setError("Enter your new password.");
     }
-    if (form.newPassword.length < 8) {
-      return setError("New password must be at least 8 characters long.");
+    if (form.newPassword.length < 12) {
+      return setError("New password must be at least 12 characters long.");
     }
     if (form.newPassword !== form.confirmPassword) {
       return setError("New passwords do not match.");
@@ -122,7 +122,7 @@ const ChangePasswordModal = ({ open, onClose }) => {
     >
       <form onSubmit={handleSubmit} className="space-y-4">
         <p className="text-xs text-dim">
-          Keep your Methynix administration credentials secure. New passwords must be at least 8 characters.
+          Keep your Methynix administration credentials secure. New passwords must be at least 12 characters and will sign out all other sessions.
         </p>
 
         {error ? (
@@ -151,7 +151,7 @@ const ChangePasswordModal = ({ open, onClose }) => {
               type={showPass ? "text" : "password"}
               value={form.newPassword}
               onChange={(e) => setForm({ ...form, newPassword: e.target.value })}
-              placeholder="At least 8 characters"
+              placeholder="At least 12 characters"
               className="w-full bg-ink border border-line px-3 py-2.5 pr-10 rounded-lg text-sm text-text outline-none focus:border-accent transition-colors"
             />
           </div>
@@ -193,7 +193,12 @@ export const AdminLayout = () => {
   const [menuOpen, setMenuOpen] = useState(false);
   const [changePasswordOpen, setChangePasswordOpen] = useState(false);
 
-  const signOut = () => {
+  const signOut = async () => {
+    try {
+      await authApi.logout();
+    } catch {
+      // Clear local session even if server is unreachable.
+    }
     logout();
     navigate("/admin");
   };

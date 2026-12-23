@@ -11,9 +11,11 @@ exports.subscribe = catchAsync(async (req, res) => {
   if (req.body.website) return res.status(201).json({ status: "success", message: "Thanks, you are on the list." });
   const { name, email, source } = req.body;
   const person = await Person.addSubscriber({ name, email, source });
-  mail.sendWelcomeSubscriber({ name: person.name, to: person.email }).catch((err) =>
-    console.error("Welcome email failed:", err.message)
-  );
+  if (person._welcomeNeeded) {
+    mail.sendWelcomeSubscriber({ name: person.name, to: person.email }).catch((err) =>
+      console.error("Welcome email failed:", err.message)
+    );
+  }
   res.status(201).json({ status: "success", message: "Thanks, you are on the list." });
 });
 

@@ -9,7 +9,7 @@ const reminderSchema = new mongoose.Schema({
     required: true,
     trim: true,
     lowercase: true,
-    default: "methodhelen@gmail.com",
+    default: () => process.env.REMINDER_EMAIL || process.env.MAIL_TO || "",
   },
   sender: {
     type: String,

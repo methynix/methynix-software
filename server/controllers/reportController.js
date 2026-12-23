@@ -334,7 +334,7 @@ exports.archive = catchAsync(async (req, res, next) => {
   const safeYear = /^\d{4}$/.test(String(year || "")) ? String(year) : String(new Date().getUTCFullYear());
   const safePeriod = storage.slugify(period_type || "custom");
   const folder = `reports/${safeYear}/${safePeriod}`;
-  const key = await storage.upload({
+  const key = await storage.private.upload({
     folder,
     filename: filename || `Methynix_Report_${safeYear}.pdf`,
     body,

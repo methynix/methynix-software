@@ -1,5 +1,16 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import apiClient from "../api/apiClient";
+
+const safeHttpUrl = (v) => {
+  if (!v) return null;
+  try {
+    const u = new URL(String(v).trim());
+    return u.protocol === "https:" || u.protocol === "http:" ? u.href : null;
+  } catch {
+    return null;
+  }
+};
 import { ProjectThumb } from "../components/ProjectThumb";
 import { UpdatesPrompt, openUpdatesPrompt } from "../components/UpdatesPrompt";
 import { SITE } from "../constants/site";
@@ -47,8 +58,8 @@ const AnimationViewer = ({ item, onClose }) => {
             {item.summary ? <p className="text-dim text-sm mt-1">{item.summary}</p> : null}
           </div>
           <div className="flex items-center gap-4 shrink-0 text-sm">
-            {item.video_url && item.youtube_url ? (
-              <a href={item.youtube_url} target="_blank" rel="noreferrer" className="text-accent hover:underline">Watch on YouTube</a>
+            {item.video_url && safeHttpUrl(item.youtube_url) ? (
+              <a href={safeHttpUrl(item.youtube_url)} target="_blank" rel="noopener noreferrer" className="text-accent hover:underline">Watch on YouTube</a>
             ) : null}
             <button onClick={onClose} className="text-dim hover:text-text">Close</button>
           </div>
@@ -88,9 +99,10 @@ const WorkCard = ({ project }) => {
   const cls =
     "group block rounded-xl overflow-hidden border border-line bg-surface hover:border-accent/40 transition-colors";
 
-  if (project.url) {
+  const safeUrl = safeHttpUrl(project.url);
+  if (safeUrl) {
     return (
-      <a href={project.url} target="_blank" rel="noopener noreferrer" className={cls}>
+      <a href={safeUrl} target="_blank" rel="noopener noreferrer" className={cls}>
         {card}
       </a>
     );
@@ -151,7 +163,9 @@ export const Work = () => {
             <p className="font-display text-xl">Our first projects are being added here.</p>
             <p className="text-dim mt-2">Check back soon, or start one with us.</p>
             <div className="mt-6 flex justify-center">
-              <Button as="link" to="/contact">Start a project</Button>
+              <Link to="/contact" className="px-5 py-2.5 rounded-lg bg-accent text-accentInk text-sm font-medium hover:bg-accentDeep hover:text-text transition-colors">
+                Start a project
+              </Link>
             </div>
           </div>
         ) : (

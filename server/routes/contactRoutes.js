@@ -12,13 +12,34 @@ const contactLimiter = rateLimit({
   message: { status: "fail", message: "Too many messages sent. Please wait a little while before trying again." },
 });
 
+const noLineBreaks = (v) => !/[\r\n]/.test(String(v || ""));
+
 router.post(
   "/",
   contactLimiter,
   [
-    body("name").trim().notEmpty().withMessage("Please tell us your name."),
-    body("email").isEmail().withMessage("Please enter a valid email address."),
-    body("message").trim().isLength({ min: 15 }).withMessage("Please add a little more detail."),
+    body("name")
+      .trim()
+      .notEmpty().withMessage("Please tell us your name.")
+      .isLength({ max: 80 }).withMessage("Name must be under 80 characters.")
+      .custom(noLineBreaks).withMessage("Invalid characters in name."),
+    body("email")
+      .trim()
+      .isEmail().withMessage("Please enter a valid email address.")
+      .isLength({ max: 120 }).withMessage("Email is too long."),
+    body("phone")
+      .optional({ values: "falsy" })
+      .trim()
+      .isLength({ max: 30 }).withMessage("Phone number is too long.")
+      .custom(noLineBreaks).withMessage("Invalid characters in phone."),
+    body("need")
+      .optional({ values: "falsy" })
+      .trim()
+      .isLength({ max: 60 }).withMessage("Selection is too long.")
+      .custom(noLineBreaks).withMessage("Invalid characters in need."),
+    body("message")
+      .trim()
+      .isLength({ min: 15, max: 2000 }).withMessage("Please keep your message between 15 and 2,000 characters."),
   ],
   validate,
   contactController.submit
